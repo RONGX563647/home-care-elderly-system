@@ -63,6 +63,7 @@ else:
 settings.POOL_SIZE = 1
 settings.MAX_OVERFLOW = 1
 settings.CAPTCHA_ENABLE = False  # 测试环境关闭验证码
+settings.DEMO_ENABLE = False  # 本地 env/.env.dev 可能开着演示模式，测试不随开发者环境漂移
 
 # ============================================================
 # Mock Redis — dict 存储，支持 get/set/delete/exists/keys/ttl/expire

@@ -147,6 +147,39 @@
       </div>
     </div>
 
+    <!-- 后端结算行：仅在后端数据源下展示，演示表格保持原样 -->
+    <YlmsCard v-if="isRemote && backendSettle" title="后端结算行" icon="ri:cloud-line">
+      <template #extra>
+        <span class="ylms-tiny">
+          {{ backendSettle.month }} · 工单 {{ backendSettle.totals.orders }} 单 · 合计
+          {{ money0(fenToYuan(backendSettle.totals.amount)) }}
+        </span>
+      </template>
+      <ElTable :data="backendSettle.rows" size="small" row-key="provider_id">
+        <ElTableColumn label="服务商" min-width="122">
+          <template #default="{ row }"><span class="ylms-name">{{ row.provider_name }}</span></template>
+        </ElTableColumn>
+        <ElTableColumn prop="orders" label="工单数" width="76" align="right" />
+        <ElTableColumn label="结算金额" width="104" align="right">
+          <template #default="{ row }"><span class="ylms-table-num">{{ money0(fenToYuan(row.amount)) }}</span></template>
+        </ElTableColumn>
+        <ElTableColumn label="补贴额" width="98" align="right">
+          <template #default="{ row }"><span class="ylms-table-num">{{ money0(fenToYuan(row.subsidy)) }}</span></template>
+        </ElTableColumn>
+        <ElTableColumn label="自费额" width="92" align="right">
+          <template #default="{ row }"><span class="ylms-table-num">{{ money0(fenToYuan(row.self)) }}</span></template>
+        </ElTableColumn>
+        <ElTableColumn label="状态" width="84">
+          <template #default="{ row }">
+            <FaStatusTag :type="statusType(row.status)" :label="row.status" size="small" />
+          </template>
+        </ElTableColumn>
+        <template #empty>
+          <FaEmptyState icon="ri:inbox-line" title="后端该月份暂无结算数据" size="sm" />
+        </template>
+      </ElTable>
+    </YlmsCard>
+
     <YlmsNote tone="info">
       金额以分为单位整数运算；账单生成后不可修改，差异只能通过冲正单处理（FR-10 / NFR-09）。
     </YlmsNote>
@@ -159,10 +192,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import {
   formatMonth,
+  isRemote,
   logAudit,
   money0,
   monthDiffTotal,
@@ -176,6 +210,8 @@ import {
   statusType,
   ylms,
 } from "../shared/store";
+import { fenToYuan, loadSettle } from "../shared/backend-stats";
+import type { StatsSettle } from "@/api/module_eldercare/types";
 import SettleDetail from "./modals/settle-detail.vue";
 import ReconcileDiff from "./modals/reconcile-diff.vue";
 import ReconcileRule from "./modals/reconcile-rule.vue";
@@ -207,6 +243,26 @@ const diffProviders = computed(() =>
   rows.value.filter((p) => p.status === "差异挂起").map((p) => p.name.slice(0, 4))
 );
 const diffTotal = computed(() => monthDiffTotal(month.value));
+
+// ──────── 后端结算行（仅 remote 模式） ────────
+
+const backendSettle = ref<StatsSettle | null>(null);
+
+/**
+ * 月份切换与数据源切换都会触发重拉：演示表格的行为不变，后端区块独立加载，
+ * 失败时清空（区块隐藏），不影响任何现有交互。
+ */
+watch(
+  [isRemote, month],
+  async ([remote, m]) => {
+    if (!remote) {
+      backendSettle.value = null;
+      return;
+    }
+    backendSettle.value = await loadSettle(m);
+  },
+  { immediate: true }
+);
 
 const fundData = computed(() => [
   { name: "民政补贴", value: totals.value.subsidy },

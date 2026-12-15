@@ -412,6 +412,18 @@ docker compose --profile mysql up -d mysql
 
 旧 MySQL 数据仅用于迁移/回滚，不参与默认部署。
 
+### MySQL 业务库初始化（居家养老 eldercare）
+
+`./mysql/init` 被挂成 MySQL 官方镜像的 `/docker-entrypoint-initdb.d`，但 eldercare 的建表脚本在仓库根的 `sql/` 下（同时被 `tests/eldercare` 的真库测试读取）。首次启动前先同步一次：
+
+```bash
+cd ..                      # 回到 src/FastapiAdmin
+./scripts/sync-sql-to-docker.sh          # 生成 docker/mysql/init/01_schema.sql、02_test_data.sql
+./scripts/sync-sql-to-docker.sh --check  # 校验副本是否已过期
+```
+
+不执行这一步，空库只会由 ORM `create_all` 建表——表能出来，但 CHECK 约束、月分区、命名外键会全部丢失。生产库不要放 `02_test_data.sql`（演示数据 3288 行）。完整步骤见 [docs/DEPLOY.md](../../../docs/DEPLOY.md)。
+
 ### 从 MySQL 迁移
 
 ```bash

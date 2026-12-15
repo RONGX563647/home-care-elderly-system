@@ -21,6 +21,7 @@ from sqlalchemy import inspect as sa_inspect
 from app.core.base_model import MappedBase
 from app.modules.eldercare import MODELS
 
+
 def _find_schema_sql() -> Path:
     """向上找仓库根下的 sql/01_schema.sql。
 

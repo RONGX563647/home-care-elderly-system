@@ -45,6 +45,9 @@ node_modules
 
 backend/logs
 backend/*.db
+# SQLite WAL/SHM 旁路文件：*.db 已被忽略，这两个不带 .db 后缀，会漏进提交
+backend/*.db-wal
+backend/*.db-shm
 # 用户上传目录，禁止入库
 backend/static/upload/
 backend/env/.env.dev

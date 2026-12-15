@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
-from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Date, DateTime, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from ..base import EldercareBase
 

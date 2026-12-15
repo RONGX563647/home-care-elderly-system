@@ -10,6 +10,7 @@
 import type { WorkerTask } from '@/ylms/store'
 import {
   currentElder,
+  dataSource,
   familyElder,
   HOME_SERVICES,
   itemOf,
@@ -66,6 +67,9 @@ const demoDate = computed(() => {
   const [, m, d] = ylms.today.split('-')
   return `${Number(m)} 月 ${Number(d)} 日`
 })
+
+/** 数据来源标签：与 Web 后台的「已连接后端 / 演示数据」徽标保持同一口径 */
+const sourceTip = computed(() => (dataSource.value === 'remote' ? '已连接后端' : '演示数据'))
 
 /** 本周计划上门服务次数（演示口径） */
 const weekVisits = 2
@@ -231,7 +235,7 @@ function goSubsidy() {
             {{ greeting }}，{{ elder.name }}
           </view>
           <view class="yl-sub">
-            {{ demoDate }} · 晴 8℃ · 本周 {{ weekVisits }} 次上门服务
+            {{ demoDate }} · 晴 8℃ · 本周 {{ weekVisits }} 次上门服务 · {{ sourceTip }}
           </view>
         </view>
         <view class="yl-msg-btn" @click="ui.messages = true">

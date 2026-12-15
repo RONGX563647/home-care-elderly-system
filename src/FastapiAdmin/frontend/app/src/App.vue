@@ -1,5 +1,10 @@
 <script setup lang="ts">
-onLaunch(() => {})
+onLaunch(() => {
+  // 后端可用且已登录时，用真实接口数据水合本地演示仓库；
+  // 无 token / 后端未启动时静默返回，页面继续使用 localStorage 种子数据。
+  // 采用动态导入：避免 App 创建阶段提前求值 ylms/store（其中会读 uni storage）。
+  void import('@/ylms').then(({ hydrate }) => hydrate())
+})
 </script>
 
 <style lang="scss">

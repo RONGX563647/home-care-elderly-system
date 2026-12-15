@@ -5,6 +5,7 @@ from alembic import context
 from alembic.operations import MigrationScript
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import pool, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -22,6 +23,24 @@ alembic_config = context.config
 
 target_metadata = MappedBase.metadata
 alembic_config.set_main_option("sqlalchemy.url", settings.ASYNC_DB_URI)
+
+
+def render_item(type_: str, obj, autogen_context: object) -> str | bool:
+    """自定义类型渲染：把跨方言 ``JSONType`` 输出成不依赖隐式 import 的写法。
+
+    ``base_model.JSONType`` 是 ``JSONB().with_variant(JSON(), 'mysql', 'sqlite')``。
+    Alembic 在非 PostgreSQL 方言下渲染 JSONB 时用 ``repr()``，得到
+    ``postgresql.JSONB(astext_type=Text())``，但只补了 ``from sqlalchemy.dialects import
+    postgresql``，**不会补 ``Text`` 的 import**——生成出来的迁移文件在 SQLite/MySQL 上
+    ``upgrade head`` 直接 ``NameError: name 'Text' is not defined``。
+
+    这里显式给出等价的字符串：不带 ``astext_type``（默认即 TEXT），并把
+    postgresql 的 import 塞进 autogen_context，保证生成文件可直接运行。
+    """
+    if type_ == "type" and isinstance(obj, JSONB):
+        _ = autogen_context.imports.add("from sqlalchemy.dialects import postgresql")  # type: ignore[union-attr]
+        return "postgresql.JSONB().with_variant(sa.JSON(), 'sqlite').with_variant(sa.JSON(), 'mysql')"
+    return False
 
 
 def run_migrations_offline() -> None:
@@ -103,6 +122,7 @@ def run_migrations_online() -> None:
             # compare_type 自 Alembic 1.12 起默认开启，无需显式传入
             compare_server_default=True,  # 默认关闭的可选增强；MySQL 下简单场景可靠，若出现误报移除本行即可
             render_as_batch=True,  # SQLite 不支持部分 ALTER，须走 batch 重建；对 MySQL/PG 无影响
+            render_item=render_item,
             transaction_per_migration=True,
             include_name=include_name,
             include_object=include_object,

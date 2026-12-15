@@ -16,17 +16,32 @@
         <div class="ylms-head__actions">
           <slot name="actions" />
           <div class="flex flex-col items-end gap-0.5">
-            <ElSelect v-model="roleModel" size="small" style="width: 136px">
-              <ElOption
-                v-for="role in ROLE_LIST"
-                :key="role.value"
-                :label="role.label"
-                :value="role.value"
+            <div class="flex items-center gap-2">
+              <span
+                :title="
+                  isRemote
+                    ? '数据来自后端接口（/eldercare/*）'
+                    : '后端不可用时自动回落到本地示范数据'
+                "
               >
-                <span>{{ role.label }}</span>
-                <span class="ml-2 text-xs text-g-500">{{ role.name }}</span>
-              </ElOption>
-            </ElSelect>
+                <FaStatusTag
+                  :type="isRemote ? 'success' : 'info'"
+                  :label="hydrating ? '连接中…' : dataSourceLabel"
+                  size="small"
+                />
+              </span>
+              <ElSelect v-model="roleModel" size="small" style="width: 136px">
+                <ElOption
+                  v-for="role in ROLE_LIST"
+                  :key="role.value"
+                  :label="role.label"
+                  :value="role.value"
+                >
+                  <span>{{ role.label }}</span>
+                  <span class="ml-2 text-xs text-g-500">{{ role.name }}</span>
+                </ElOption>
+              </ElSelect>
+            </div>
             <span class="ylms-tiny ylms-faint" title="仅用于演示功能权限与数据权限差异，不构成真实越权入口">
               演示用角色切换 · 不改变登录态
             </span>
@@ -62,6 +77,10 @@ import {
   currentPermissions,
   currentRole,
   currentRoleInfo,
+  dataSourceLabel,
+  hydrateFromBackend,
+  hydrating,
+  isRemote,
   rolesWithPermission,
 } from "../shared/store";
 
@@ -77,6 +96,16 @@ const props = withDefaults(
   }>(),
   { desc: "", icon: "ri:dashboard-line", pageKey: "" }
 );
+
+/**
+ * 数据水合：只在页面外壳里调用一次。
+ *
+ * `hydrateFromBackend` 内部有模块级 Promise 守卫，10 个页面依次挂载也只会发一轮请求；
+ * 失败时它自己吞掉异常并保持 `dataSource = "seed"`，所以这里不需要 catch，也不阻塞渲染。
+ */
+onMounted(() => {
+  void hydrateFromBackend();
+});
 
 const roleModel = computed({
   get: () => currentRole.value,

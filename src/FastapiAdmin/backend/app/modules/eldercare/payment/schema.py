@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -62,5 +62,5 @@ class PaymentQueryParam(EldercareQueryBase):
     pay_channel: int | None = Field(None, description='渠道', json_schema_extra={'q': 'eq'})
     pay_amt: int | None = Field(None, description='实付金额（分）', json_schema_extra={'q': 'eq'})
     trade_no: str | None = Field(None, description='第三方交易号', json_schema_extra={'q': 'eq'})
-    pay_time: datetime | None = Field(None, description='支付时间', json_schema_extra={'q': 'between'})
+    pay_time: list[datetime] | None = Field(None, description='支付时间', json_schema_extra={'q': 'between'})
     status: int | None = Field(None, description='状态', json_schema_extra={'q': 'eq'})

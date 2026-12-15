@@ -1,7 +1,7 @@
 from decimal import Decimal
 
-from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import Integer, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from ..base import EldercareBase
 

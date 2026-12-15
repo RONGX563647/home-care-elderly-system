@@ -3,10 +3,9 @@
 对应物理表 ``账单表``。金额字段单位一律为「分」。
 """
 
-from datetime import date
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -78,6 +77,6 @@ class BillQueryParam(EldercareQueryBase):
     subsidy_amt: int | None = Field(None, description='补贴金额（分）', json_schema_extra={'q': 'eq'})
     self_amt: int | None = Field(None, description='自费金额（分）', json_schema_extra={'q': 'eq'})
     pay_status: int | None = Field(None, description='支付状态', json_schema_extra={'q': 'eq'})
-    pay_time: datetime | None = Field(None, description='支付时间', json_schema_extra={'q': 'between'})
+    pay_time: list[datetime] | None = Field(None, description='支付时间', json_schema_extra={'q': 'between'})
     pay_channel: int | None = Field(None, description='支付渠道', json_schema_extra={'q': 'eq'})
     settle_date: date | None = Field(None, description='结算日期', json_schema_extra={'q': 'eq'})

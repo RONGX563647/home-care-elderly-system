@@ -18,6 +18,7 @@ yanlao/
 │   ├── 03_verify.sql                                 # 42 条一致性校验，期望全部返回 0
 │   └── gen_test_data.py                              # 测试数据生成器
 ├── docs/
+│   ├── DEPLOY.md                                     # 部署手册：本地运行、Docker、验证清单、已知缺口
 │   ├── database/                                     # 数据库设计说明书 + 7 张配图
 │   │   ├── README.md
 │   │   ├── diagrams/                                 # Graphviz / matplotlib 源文件
@@ -60,6 +61,8 @@ mysql -uroot -p ylms < sql/03_verify.sql   # 42 条检查，全部应返回 0
 
 业务实体与 ORM 层位于 `src/FastapiAdmin/backend/app/modules/eldercare/`，21 个模块按 `model / schema / crud / service / controller` 五层组织，统一继承 `base/` 下的 `EldercareBase`、`EldercareCRUD`、`EldercareService`。模块代码由 `app/modules/eldercare/gen_modules.py` 按规格生成。
 
+**部署与运行**（本地直跑 / Docker / 交付前验证清单 / 已知缺口）见 **[docs/DEPLOY.md](docs/DEPLOY.md)**。
+
 ```bash
 cd src/FastapiAdmin/backend
 
@@ -95,13 +98,14 @@ python -m http.server 8791
 - 页面：`src/pages/{index,work,subsidy,mine}` 四个固定 tab；路由由 `pages.config.ts` 经 `definePage` 生成。
 - 弹层：`src/components/Yl*.vue` 统一挂在 `src/layouts/tabbar.vue` 的 `YlmsSheets` 上，页面只改 `src/ylms/ui.ts` 里的开关。
 - 状态：`src/ylms/store.ts`（角色偏好 + 业务状态，落 `localStorage`）+ `seed.ts`（与后台共用的种子数据）；「我的 → 重置示范数据」可恢复初始状态。
+- 与后端联调：`src/api/module_eldercare/`（alova）覆盖 15 个业务模块的查询与账单支付，`src/ylms/api.ts` 负责 DTO → 种子形态映射；`App.vue` 的 `onLaunch` 调一次 `hydrate()`，有登录态时按分片合并后端数据，任一分片为空或失败即保留该片种子。
 - 覆盖流程：一键呼叫 SOS（3 秒倒计时 → 调度接听 → 本人确认安全）、服务预约（资格 / 余额 / 未付账单校验）、账单支付与家属代付、评价、补贴查询与申诉、家属切换照护对象与授权、护理员接单 / 拒单 / 扫码签到（含定位偏差异常签到）/ 服务留痕 / 签退 / 服务凭证。
 
 ### 后台 Web（`frontend/web`）
 
 - 页面：`src/views/ylms/{dashboard,orders,elders,resources,alerts,settle,complaints,reports,config,audit}`，弹窗组件与页面同目录。
 - 数据：`src/views/ylms/data/seed.ts` 为本地种子（与 H5 同源口径），`src/views/ylms/shared/store.ts` 承载状态机、金额计算与审计写入。
-- 与后端联调时可把种子数据替换为 `backend` 的 `/api/v1/eldercare/*` 接口（模块见 `backend/app/modules/eldercare/`）。
+- 与后端联调：`src/api/module_eldercare/` 覆盖 21 个业务模块的 CRUD 与 `/eldercare/stats/*` 统计接口；页面外壳挂载时自动从后端拉取一次全量数据并**整体替换**，页头状态标签显示「已连接后端 / 演示数据」。后端不可达、无权限或业务库为空（未导入 `sql/02_test_data.sql`）时自动回落本地种子，演示不白屏。
 
 ### 构建
 
@@ -117,7 +121,7 @@ cd src/FastapiAdmin/frontend/web && pnpm build         # 产物 frontend/web/dis
 
 - 技术栈：FastAPI + Vue3 + TypeScript + MySQL ≥ 8.0 + Redis ≥ 7.0
 - 运行环境：Python ≥ 3.12、Node.js ≥ 20.0
-- 详细启动、配置与部署说明见 [src/FastapiAdmin/README.md](src/FastapiAdmin/README.md)
+- 详细启动、配置与部署说明见 [docs/DEPLOY.md](docs/DEPLOY.md)（框架自身说明见 [src/FastapiAdmin/README.md](src/FastapiAdmin/README.md)）
 
 > 本仓库为课程作业用途，清空了框架的上游提交历史后重新建立初始提交；框架原始代码的版权与许可声明见 `src/FastapiAdmin/LICENSE`（MIT）。
 

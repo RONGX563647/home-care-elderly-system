@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """生成 eldercare 各模块的 schema.py / crud.py / service.py / controller.py。
 
 为什么用生成器
@@ -23,6 +22,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import namedtuple
 from pathlib import Path
 
@@ -46,6 +46,13 @@ MODEL_CLASS = {
 }
 
 
+#: 只读聚合模块：有 controller、无 model（不对应任何物理表）。它们不进 MODULES，
+#: 否则 ``main()`` 会按「21 张表的四层骨架」生成 schema/crud/service 并去找 model.py；
+#: 但注册表必须带上，且必须由生成器维护 —— 只改生成产物的话，下次新增一张表再
+#: 重跑生成器，统计接口就会从 ``ELDERCARE_ROUTERS`` 里静默消失。
+EXTRA_ROUTERS: tuple[tuple[str, str], ...] = (("stats", "StatsRouter"),)
+
+
 def stem(pkg: str) -> str:
     """包名 → 类名词干。deviceevt 的历史包袱单独映射到 DeviceEvent。"""
     if pkg == "deviceevt":
@@ -64,7 +71,14 @@ def mod(
     perm: str | None = None,
     unique_msg: str | None = None,
     order_field: str = "id",
+    references: tuple[tuple[str, str, str, bool], ...] = (),
 ) -> None:
+    """登记一个模块的规格。
+
+    ``references`` 每项为 ``(字段, 被引用 ORM 类名, 中文标签, 是否必填)``，
+    生成到 ``service.py`` 的 ``references=(...)`` 里，由服务基类统一校验
+    引用完整性（ORM 未声明外键，SQLite 档测试也没有库层约束）。
+    """
     MODULES[pkg] = {
         "table_comment": table_comment,
         "title": title,
@@ -74,6 +88,7 @@ def mod(
         "perm": perm or f"module_eldercare:{pkg}",
         "unique_msg": unique_msg or "编号已存在",
         "order_field": order_field,
+        "references": references,
     }
 
 
@@ -126,6 +141,9 @@ mod(
     ],
     search=("name", "elder_id", "id_card", "phone"),
     unique_msg="老人编号已存在",
+    references=(
+        ("community_id", "CommunityModel", "社区", False),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 家属
@@ -145,6 +163,9 @@ mod(
         F("address", "居住地址", "str:128", True, None, False),
     ],
     search=("name", "phone"),
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 住址
@@ -166,6 +187,10 @@ mod(
     ],
     search=("address_id", "grid_code"),
     unique_msg="地址编号已存在",
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+        ("community_id", "CommunityModel", "社区", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 评估
@@ -191,6 +216,9 @@ mod(
     ],
     search=("assess_id", "elder_id", "assessor"),
     unique_msg="评估流水号已存在",
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 设备
@@ -214,6 +242,9 @@ mod(
     ],
     search=("device_id", "device_sn", "elder_id"),
     unique_msg="设备编号已存在",
+    references=(
+        ("elder_id", "ElderModel", "老人", False),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 设备事件
@@ -231,6 +262,9 @@ mod(
     ],
     search=("device_id",),
     order_field="event_time",
+    references=(
+        ("device_id", "DeviceModel", "设备", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 预警
@@ -257,6 +291,10 @@ mod(
     search=("alert_id", "elder_id", "handler"),
     unique_msg="预警编号已存在",
     order_field="trigger_time",
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+        ("device_id", "DeviceModel", "设备", False),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 服务商
@@ -302,6 +340,9 @@ mod(
     ],
     search=("name", "caregiver_id", "phone"),
     unique_msg="护理员编号已存在",
+    references=(
+        ("provider_id", "ProviderModel", "服务商", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 服务项目
@@ -344,6 +385,9 @@ mod(
     ],
     search=("rule_version", "item_id"),
     unique_msg="规则版本已存在",
+    references=(
+        ("item_id", "ServiceItemModel", "服务项目", True),
+    ),
 )
 # 规则版本的唯一键是 (rule_version, item_id, subsidy_type) 三元组，
 # 单列不唯一，因此不带业务码校验，交给数据库唯一索引兜底。
@@ -378,6 +422,12 @@ mod(
     search=("order_id", "elder_id", "creator"),
     unique_msg="工单编号已存在",
     order_field="plan_time",
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+        ("item_id", "ServiceItemModel", "服务项目", True),
+        ("provider_id", "ProviderModel", "服务商", False),
+        ("caregiver_id", "CaregiverModel", "护理员", False),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 工单轨迹
@@ -401,6 +451,9 @@ mod(
     ],
     search=("order_id", "operator"),
     order_field="event_time",
+    references=(
+        ("order_id", "OrderModel", "工单", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 账单
@@ -424,6 +477,10 @@ mod(
     ],
     search=("bill_id", "order_id", "elder_id"),
     unique_msg="账单编号已存在",
+    references=(
+        ("order_id", "OrderModel", "工单", True),
+        ("elder_id", "ElderModel", "老人", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 支付
@@ -444,6 +501,9 @@ mod(
     ],
     search=("bill_id", "trade_no"),
     order_field="pay_time",
+    references=(
+        ("bill_id", "BillModel", "账单", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 补贴
@@ -464,6 +524,10 @@ mod(
         F("audit_time", "审核时间", "dt", True, None, False),
     ],
     search=("elder_id", "order_id", "auditor"),
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+        ("order_id", "OrderModel", "工单", False),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 投诉
@@ -489,6 +553,10 @@ mod(
     ],
     search=("complaint_id", "elder_id", "content", "handler"),
     unique_msg="投诉编号已存在",
+    references=(
+        ("elder_id", "ElderModel", "老人", True),
+        ("order_id", "OrderModel", "工单", False),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 回访
@@ -509,6 +577,10 @@ mod(
     ],
     search=("order_id", "elder_id", "visitor"),
     order_field="visit_time",
+    references=(
+        ("order_id", "OrderModel", "工单", True),
+        ("elder_id", "ElderModel", "老人", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 信用
@@ -528,6 +600,9 @@ mod(
         F("rank_no", "区级排名", "int", True, None, True),
     ],
     search=("provider_id", "quarter"),
+    references=(
+        ("provider_id", "ProviderModel", "服务商", True),
+    ),
 )
 
 # ───────────────────────────────────────────────────────────── 监管
@@ -549,6 +624,9 @@ mod(
           {0: "待整改", 1: "整改中", 2: "已闭环"}, True),
     ],
     search=("provider_id", "inspector"),
+    references=(
+        ("provider_id", "ProviderModel", "服务商", True),
+    ),
 )
 
 
@@ -622,18 +700,24 @@ def field_line(f: F, *, optional: bool) -> str:
 
 def query_line(f: F) -> str:
     pt = py_type(f.kind)
-    ann = f"{pt} | None"
     extras = [f"description={f.label!r}"]
     if f.kind == "dt":
+        # 时间列必须声明成**区间** ``list[datetime]``：``between`` 需要两个端点，
+        # 标量 ``datetime`` 只能从 query string 收到一个值，``search_to_dict``
+        # 发出 ``("between", <单个时间>)``，而 ``_resolve_condition`` 只在值是
+        # 二元组时才生成条件，其余分支一律返回 ``[]`` —— 过滤器会被静默忽略。
+        # 这与 ``BaseQueryParam.created_time: list[DateTimeStr]`` 保持同一形状。
+        ann = "list[datetime] | None"
         extras.append("json_schema_extra={'q': 'between'}")
-    elif f.kind in ("int", "float") or f.enum is not None or f.kind.startswith("str:") or f.kind == "date":
-        extras.append("json_schema_extra={'q': 'eq'}")
+    else:
+        ann = f"{pt} | None"
+        if f.kind in ("int", "float") or f.enum is not None or f.kind.startswith("str:") or f.kind == "date":
+            extras.append("json_schema_extra={'q': 'eq'}")
     return f"    {f.name}: {ann} = Field(None, {', '.join(extras)})"
 
 
 def gen_schema(pkg: str, spec: dict) -> str:
     fields: list[F] = spec["fields"]
-    imports = {"from pydantic import BaseModel, ConfigDict, Field"}
     out_imports = ["from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase"]
     need = {py_type(f.kind) for f in fields}
     typing_imports = sorted(t for t in need if t in {"datetime", "date", "Decimal"})
@@ -648,16 +732,18 @@ def gen_schema(pkg: str, spec: dict) -> str:
              f'对应物理表 ``{spec["table_comment"]}``。金额字段单位一律为「分」。\n"""',
              ""]
     std = []
-    if "datetime" in typing_imports:
-        std.append("from datetime import datetime")
-    if "date" in typing_imports:
-        std.append("from datetime import date")
+    # 同一模块的多个名字合成一行（``from datetime import date, datetime``）：
+    # 拆成两行 ruff/isort 会报 I001，而这里每行只放一个名字的话，只要某张表
+    # 同时有 date 和 datetime 列就必然踩到。
+    dt_names = [n for n in ("date", "datetime") if n in typing_imports]
+    if dt_names:
+        std.append(f"from datetime import {', '.join(dt_names)}")
     if "Decimal" in typing_imports:
         std.append("from decimal import Decimal")
     if std:
         parts.append("\n".join(sorted(set(std))))
         parts.append("")
-    parts.append("from pydantic import BaseModel, ConfigDict, Field")
+    parts.append("from pydantic import BaseModel, Field")
     parts.append("")
     parts.append("\n".join(out_imports))
     parts.append("")
@@ -726,29 +812,124 @@ class {cls}CRUD(EldercareCRUD[{cls}Model, {cls}CreateSchema, {cls}UpdateSchema])
 '''
 
 
-def gen_service(pkg: str, spec: dict) -> str:
+def _model_module(model_cls: str) -> str:
+    """ORM 类名 → 所在包名（与 ``MODEL_CLASS`` 反向对应）。"""
+    for pkg, cls in MODEL_CLASS.items():
+        if cls == model_cls:
+            return pkg
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", model_cls.removesuffix("Model")).lower()
+
+
+#: 手写段可能会用到的公共名字 → 所属模块。生成段与手写段合并后按「实际出现过」
+#: 决定写哪几条 —— 少写会让重跑生成器把手写规则的依赖悄悄删掉，多写则过不了
+#: ``ruff --select F401``（项目开了 ``fix = true``，它会直接把 import 删掉）。
+_OPTIONAL_IMPORTS: dict[str, tuple[str, ...]] = {
+    "datetime": ("UTC", "date", "datetime", "timedelta"),
+    "re": ("re",),
+    "json": ("json",),
+    "sqlalchemy": ("and_", "func", "or_", "select", "update"),
+}
+
+
+def _used(name: str, *sources: str) -> bool:
+    """``name`` 是否作为独立标识符出现在任一来源里。
+
+    注释先被剥掉再匹配：手写段的注释里出现 ``# update 能过…`` 这种叙述，
+    会让 ``update`` 被误判为「用到了」而多导一个未使用的名字（F401）。
+    """
+    for s in sources:
+        stripped = "\n".join(line.split("#", 1)[0] for line in s.splitlines())
+        if re.search(rf"(?<![\w.]){name}(?![\w])", stripped):
+            return True
+    return False
+
+
+def _import_block(pkg: str, cls: str, refs: tuple, generated: str, tail: str, header: str = "") -> str:
+    """按「生成段 + 手写段」实际用到的名字组装导入区。"""
+    sources = (generated, header, tail)
+
+    stdlib: list[str] = []
+    for module, names in _OPTIONAL_IMPORTS.items():
+        hit = sorted(n for n in names if _used(n, *sources))
+        if not hit:
+            continue
+        if module == "sqlalchemy":
+            continue
+        # datetime 恒用 ``from datetime import datetime``：模块形式拿不到类，
+        # 而手写段的类型标注（``datetime | None``）需要类本身。
+        line = f"import {module}" if hit == [module] and module != "datetime" else f"from {module} import {', '.join(hit)}"
+        stdlib.append(line)
+    # ruff 的 isort 在同一个「标准库」块内把裸 ``import re`` 排在
+    # ``from datetime import ...`` 之前（force-sort-within-sections 默认关闭）。
+    stdlib.sort(key=lambda s: (1 if s.startswith("from ") else 0, s))
+
+    sa_names = sorted(n for n in _OPTIONAL_IMPORTS["sqlalchemy"] if _used(n, *sources))
+    sqlalchemy = f"from sqlalchemy import {', '.join(sa_names)}" if sa_names else ""
+
+    # 被引用的上游模型：声明里的 + 手写段里按类名直接用到的
+    models = {r[1] for r in refs}
+    models |= set(re.findall(r"\b([A-Z]\w+Model)\b", header + tail)) - {f"{cls}Model"}
+    model_imports = "".join(
+        f"from app.modules.eldercare.{_model_module(m)}.model import {m}\n" for m in sorted(models)
+    )
+    base_import = "from app.modules.eldercare.base.service import EldercareService"
+    if refs:
+        base_import += ", Reference"
+    exc_import = "from app.core.exceptions import CustomException\n" if _used("CustomException", *sources) else ""
+
+    blocks = [
+        "\n".join(stdlib),
+        "\n".join(x for x in (sqlalchemy, "from sqlalchemy.ext.asyncio import AsyncSession") if x),
+        # 绝对导入与相对导入必须分开成两块，且绝对块在前 —— 混在一块 isort
+        # （ruff 的 I001）会把 ``from .crud`` 排到 ``from app.*`` 前面。
+        "from app.core.base_schema import AuthSchema\n"
+        f"{exc_import}"
+        f"{base_import}\n"
+        f"{model_imports}".rstrip("\n"),
+        f"from .crud import {cls}CRUD\n"
+        f"from .model import {cls}Model\n"
+        f"from .schema import {cls}CreateSchema, {cls}OutSchema, {cls}UpdateSchema",
+    ]
+    return "\n\n".join(b for b in blocks if b.strip()) + "\n\n\n"
+
+
+def gen_service(pkg: str, spec: dict, tail: str = "", header: str = "") -> str:
+    """生成 service.py。
+
+    生成的只是「声明 + 通用校验」这一层：业务码唯一性与引用完整性由基类
+    ``check_write`` 统一执行，各表在 ``__init__`` 里用 ``code_field`` /
+    ``references`` 声明即可。真正的业务规则（状态机、跨表勾稽、轨迹联动）
+    手写在生成物之后，见 ``split_handwritten``。
+    """
     cls = stem(pkg)
     code_field = spec["code_field"]
     search = spec["search"]
-    body = f'''"""{spec["title"]} —— 服务层。"""
+    refs: tuple = spec["references"]
 
-from sqlalchemy.ext.asyncio import AsyncSession
+    if refs:
+        ref_lines = "".join(
+            f'                Reference("{f}", {m}, "{label}"'
+            + ("" if required else ", required=False")
+            + "),\n"
+            for f, m, label, required in refs
+        )
+        ref_arg = f"            references=(\n{ref_lines}            ),\n"
+    else:
+        ref_arg = ""
+    # 没有对外业务码的表（code_field="id"）不会走编号查重，提示语也就没有意义
+    unique_arg = (
+        f'            unique_msg="{spec["unique_msg"]}",\n'
+        if code_field != "id" and spec.get("unique_msg")
+        else ""
+    )
 
-from app.core.base_schema import AuthSchema
-from app.modules.eldercare.base.service import EldercareService
-
-from .crud import {cls}CRUD
-from .model import {cls}Model
-from .schema import {cls}CreateSchema, {cls}OutSchema, {cls}UpdateSchema
-
-
-class {cls}Service(
+    class_body = f'''class {cls}Service(
     EldercareService[{cls}Model, {cls}CreateSchema, {cls}UpdateSchema, {cls}OutSchema]
 ):
     """{spec["title"]}服务。
 
-    编号唯一性、关键字检索与分页编排都在 ``EldercareService`` 里完成，
-    这里只声明本表的业务码与可检索列。
+    分页、关键字检索、编号唯一性与引用完整性校验都在 ``EldercareService``
+    里完成，这里声明本表的业务码、可检索列与被引用的上游表。
     """
 
     def __init__(self, auth: AuthSchema, db: AsyncSession) -> None:
@@ -759,24 +940,10 @@ class {cls}Service(
             out_schema={cls}OutSchema,
             code_field="{code_field}",
             search_columns={search!r},
-        )
+{ref_arg}{unique_arg}        )
 '''
-    if code_field != "id":
-        body += f'''
-    async def before_create(self, data: {cls}CreateSchema) -> None:
-        """创建前校验业务码唯一。"""
-        await self.ensure_code_unique(
-            getattr(data, "{code_field}"),
-            msg="{spec["unique_msg"]}",
-        )
-
-    async def before_update(self, id: int, data: {cls}UpdateSchema, existing: {cls}Model) -> None:
-        """更新前校验：业务码若被修改，同样要求全局唯一。"""
-        code = getattr(data, "{code_field}", None)
-        if code is not None and code != getattr(existing, "{code_field}"):
-            await self.ensure_code_unique(code, exclude_id=id, msg="{spec["unique_msg"]}")
-'''
-    return body
+    doc = f'"""{spec["title"]} —— 服务层。"""\n\n'
+    return doc + _import_block(pkg, cls, refs, class_body, tail, header) + class_body
 
 
 def gen_controller(pkg: str, spec: dict) -> str:
@@ -921,24 +1088,33 @@ def gen_registry() -> None:
         "",
         "本文件由 ``gen_modules.py`` 生成，只做两件事：",
         "",
-        "1. 汇总 21 个模块的 ``*Router``，供 ``app/api/v1/routers.py`` 挂到 ``/eldercare`` 前缀下；",
+        "1. 汇总 21 个模块的 ``*Router`` 与 1 个只读统计路由，供 ``app/api/v1/routers.py`` 挂到 ``/eldercare`` 前缀下；",
         "2. 汇总 21 个 ``*Model``，让 ``from app.modules.eldercare import MODELS`` 能一次拿到全部映射类。",
+        "",
+        "统计模块没有物理表，因此只进 ``ELDERCARE_ROUTERS``、不进 ``MODELS``。",
         "",
         "新增模块时改 ``gen_modules.py`` 的 MODULES 规格再重跑，不需要手工维护本文件。",
         '"""',
         "",
     ]
+    # 路由与模型 import 合成一个块并按模块路径排序，保证 ``ruff check`` 的 I001 恒过；
+    # 模块顺序仍以 MODULES / EXTRA_ROUTERS 为准体现在下方 ELDERCARE_ROUTERS、MODELS 列表里。
+    imports: list[str] = []
     for pkg in MODULES:
-        lines.append(f"from app.modules.eldercare.{pkg}.controller import {stem(pkg)}Router")
-    lines.append("")
+        imports.append(f"from app.modules.eldercare.{pkg}.controller import {stem(pkg)}Router")
+    for pkg, router_name in EXTRA_ROUTERS:
+        imports.append(f"from app.modules.eldercare.{pkg}.controller import {router_name}")
     for pkg in MODULES:
         model_name = MODEL_CLASS.get(pkg, stem(pkg) + "Model")
-        lines.append(f"from app.modules.eldercare.{pkg}.model import {model_name}")
+        imports.append(f"from app.modules.eldercare.{pkg}.model import {model_name}")
+    lines.extend(sorted(imports))
     lines.append("")
 
     lines.append("ELDERCARE_ROUTERS = [")
     for pkg in MODULES:
         lines.append(f"    {stem(pkg)}Router,")
+    for _pkg, router_name in EXTRA_ROUTERS:
+        lines.append(f"    {router_name},")
     lines.append("]")
     lines.append("")
 
@@ -954,6 +1130,87 @@ def gen_registry() -> None:
     (ROOT / "__init__.py").write_text("\n".join(lines), encoding="utf-8")
 
 
+KEEP_MARK = "    # ── 手写业务规则以下由开发者维护，生成器只追加、不覆盖 ──\n"
+
+#: 模块级手写段：位于最后一个 import 之后、``class XService(`` 之前。
+#: 典型内容是手写段要用的模块级常量（如 ``_MONTH_RE = re.compile(...)``）。
+#: 这些名字不属于类的任何成员，``KEEP_MARK`` 之后的「类尾」抓不到它们 ——
+#: 若只保留类尾，每次重跑生成器都会把这类常量连同 ``import re`` 一起抹掉，
+#: 而症状是运行期 ``NameError``，不是生成期的报错。
+_HEADER_RE = re.compile(r"\A(?:[^\n]*\n)*?(class\s+\w+Service\b)", re.M)
+
+
+def _split_tail(old: str) -> str:
+    idx = old.find(KEEP_MARK)
+    return "" if idx < 0 else old[idx + len(KEEP_MARK):]
+
+
+def _split_header(old: str) -> str:
+    """取出旧文件的模块级手写段（import 之后、类定义之前）。"""
+    m = _HEADER_RE.search(old)
+    if not m:
+        return ""
+    head = old[: m.start(1)]
+    # 逐行扫描，丢掉 docstring / import / 空行，剩下的就是手写的模块级语句
+    kept: list[str] = []
+    in_doc = False
+    for line in head.splitlines():
+        s = line.strip()
+        if not in_doc and (s.startswith('"""') or s.startswith("'''")):
+            in_doc = not (s.endswith('"""') and len(s) > 3) and not (s.endswith("'''") and len(s) > 3)
+            continue
+        if in_doc:
+            if s.endswith('"""') or s.endswith("'''"):
+                in_doc = False
+            continue
+        if not s or s.startswith("#"):
+            continue
+        if s.startswith(("import ", "from ")):
+            continue
+        kept.append(line)
+    return "\n".join(kept).strip("\n")
+
+
+def split_handwritten(path: Path, generated: str) -> str:
+    """合并「生成段」与「手写段」。
+
+    业务规则（状态机、跨表勾稽、轨迹联动）不该塞进模板字符串里 —— 模板越写
+    越像一门小语言，读的人反而不知道最终代码长什么样。约定：``service.py``
+    里 ``KEEP_MARK`` 之后的全部内容视为手写段，重跑生成器时原样保留。
+
+    另有两处也属于手写内容，必须一并保留，否则重跑即丢：
+
+    - **模块级语句**（import 与类定义之间，如 ``_MONTH_RE``）—— 见 ``_split_header``；
+    - **类体内的其它成员**（``__init__`` 之外的辅助方法、类常量），由调用方
+      通过 ``gen_service(..., tail=...)`` 之外的 ``header`` 参数传入。
+
+    生成段（docstring / import / ``__init__``）始终是重写目标，因此
+    ``_import_block`` 必须把保留下来的手写段也算进「用到了哪些名字」。
+    """
+    if not path.exists():
+        return generated
+    old = path.read_text(encoding="utf-8")
+    header = _split_header(old)
+    tail = _split_tail(old)
+    return _compose(generated, header, tail) if (header or tail) else generated
+
+
+def _compose(generated: str, header: str, tail: str) -> str:
+    """把生成段、模块级手写段、类尾手写段拼成一个文件。"""
+    if not header:
+        return generated.rstrip("\n") + ("\n\n" + KEEP_MARK + tail.rstrip("\n") + "\n" if tail else "\n")
+    # 生成段 = docstring + import + "\n\n\n" + 类体
+    marker = "\n\n\n"
+    idx = generated.find(marker)
+    if idx < 0:
+        return generated.rstrip("\n") + "\n"
+    imports, body = generated[:idx], generated[idx + len(marker):]
+    out = imports.rstrip("\n") + "\n\n" + header.strip("\n") + "\n\n\n" + body.rstrip("\n") + "\n"
+    if tail:
+        out += "\n" + KEEP_MARK + tail.rstrip("\n") + "\n"
+    return out
+
+
 def main() -> None:
     for pkg, spec in MODULES.items():
         d = ROOT / pkg
@@ -961,9 +1218,12 @@ def main() -> None:
             raise SystemExit(f"模块目录不存在：{d}")
         (d / "schema.py").write_text(gen_schema(pkg, spec), encoding="utf-8")
         (d / "crud.py").write_text(gen_crud(pkg, spec), encoding="utf-8")
-        (d / "service.py").write_text(gen_service(pkg, spec), encoding="utf-8")
+        svc = d / "service.py"
+        old = svc.read_text(encoding="utf-8") if svc.exists() else ""
+        header, tail = _split_header(old), _split_tail(old)
+        svc.write_text(split_handwritten(svc, gen_service(pkg, spec, tail, header)), encoding="utf-8")
         (d / "controller.py").write_text(gen_controller(pkg, spec), encoding="utf-8")
-        for name in ("schema", "crud", "service", "controller"):
+        for _ in ("schema", "crud", "service", "controller"):
             init = d / "__init__.py"
             if not init.exists():
                 init.write_text("", encoding="utf-8")

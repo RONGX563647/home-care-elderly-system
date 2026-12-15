@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -79,4 +79,4 @@ class ComplaintQueryParam(EldercareQueryBase):
     status: int | None = Field(None, description='状态', json_schema_extra={'q': 'eq'})
     handler: str | None = Field(None, description='处理人', json_schema_extra={'q': 'eq'})
     handle_result: str | None = Field(None, description='处理结果', json_schema_extra={'q': 'eq'})
-    handle_time: datetime | None = Field(None, description='处理时间', json_schema_extra={'q': 'between'})
+    handle_time: list[datetime] | None = Field(None, description='处理时间', json_schema_extra={'q': 'between'})

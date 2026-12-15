@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -93,9 +93,9 @@ class OrderQueryParam(EldercareQueryBase):
     item_id: str | None = Field(None, description='服务项目ID', json_schema_extra={'q': 'eq'})
     provider_id: str | None = Field(None, description='服务商ID', json_schema_extra={'q': 'eq'})
     caregiver_id: str | None = Field(None, description='护理员ID', json_schema_extra={'q': 'eq'})
-    plan_time: datetime | None = Field(None, description='计划服务时间', json_schema_extra={'q': 'between'})
-    start_time: datetime | None = Field(None, description='签到时间', json_schema_extra={'q': 'between'})
-    end_time: datetime | None = Field(None, description='签退时间', json_schema_extra={'q': 'between'})
+    plan_time: list[datetime] | None = Field(None, description='计划服务时间', json_schema_extra={'q': 'between'})
+    start_time: list[datetime] | None = Field(None, description='签到时间', json_schema_extra={'q': 'between'})
+    end_time: list[datetime] | None = Field(None, description='签退时间', json_schema_extra={'q': 'between'})
     status: int | None = Field(None, description='状态', json_schema_extra={'q': 'eq'})
     amount: int | None = Field(None, description='工单总额（分）', json_schema_extra={'q': 'eq'})
     subsidy_amount: int | None = Field(None, description='补贴金额（分）', json_schema_extra={'q': 'eq'})

@@ -102,6 +102,41 @@
       </ElCol>
     </ElRow>
 
+    <!-- 后端运营报表：仅在后端数据源下展示，原有演示看板保持不变 -->
+    <YlmsCard v-if="isRemote && backendReport" class="mt-3" title="后端运营报表" icon="ri:cloud-line">
+      <template #extra>
+        <span class="ylms-tiny">
+          {{ backendReport.start }} ~ {{ backendReport.end }} · 接口 /eldercare/stats/report
+        </span>
+      </template>
+      <div class="ylms-grid-4">
+        <YlmsStat label="工单总数" :value="backendReport.order.total" unit="单" :detail="`告警 ${backendReport.alert.total} 条`" tone="primary" />
+        <YlmsStat label="工单金额" :value="money0(fenToYuan(backendReport.order.amount))" :detail="`补贴 ${money0(fenToYuan(backendReport.order.subsidy))}`" />
+        <YlmsStat label="自费金额" :value="money0(fenToYuan(backendReport.order.self))" detail="个人承担" />
+        <YlmsStat
+          label="告警平均响应"
+          :value="backendReport.alert.avg_response_minutes"
+          unit="分钟"
+          :detail="`超时 ${backendReport.alert.overtime} 条`"
+          :tone="backendReport.alert.overtime ? 'warning' : 'success'"
+        />
+      </div>
+      <ElTable :data="backendReport.months" size="small" row-key="month" class="mt-3">
+        <ElTableColumn prop="month" label="月份" width="110">
+          <template #default="{ row }"><span class="ylms-tiny">{{ row.month }}</span></template>
+        </ElTableColumn>
+        <ElTableColumn prop="orders" label="工单数" width="96" align="right" />
+        <ElTableColumn label="金额" min-width="120" align="right">
+          <template #default="{ row }">
+            <span class="ylms-table-num">{{ money0(fenToYuan(row.amount)) }}</span>
+          </template>
+        </ElTableColumn>
+        <template #empty>
+          <FaEmptyState icon="ri:inbox-line" title="后端该区间暂无月度数据" size="sm" />
+        </template>
+      </ElTable>
+    </YlmsCard>
+
     <ReportExport v-model="exportVisible" />
   </YlmsPage>
 </template>
@@ -109,7 +144,9 @@
 <script setup lang="ts">
 import { ElMessage } from "element-plus";
 import { Refresh } from "@element-plus/icons-vue";
-import { ylms } from "../shared/store";
+import { isRemote, money0, ylms } from "../shared/store";
+import { fenToYuan, loadReport, periodRange, type ReportPeriod } from "../shared/backend-stats";
+import type { StatsReport } from "@/api/module_eldercare/types";
 import ReportExport from "./modals/report-export.vue";
 
 defineOptions({ name: "YlmsReports" });
@@ -151,6 +188,27 @@ const providerRows = computed(() =>
         | "success"
         | "warning",
     }))
+);
+
+// ──────── 后端运营报表（仅 remote 模式） ────────
+
+const backendReport = ref<StatsReport | null>(null);
+
+/** 报表区间跟随页头的「本月 / 本季 / 本年」，以演示时钟为基准 */
+const backendRange = computed(() =>
+  periodRange(range.value as ReportPeriod, ylms.today)
+);
+
+watch(
+  [isRemote, backendRange],
+  async ([remote, [start, end]]) => {
+    if (!remote) {
+      backendReport.value = null;
+      return;
+    }
+    backendReport.value = await loadReport(start, end);
+  },
+  { immediate: true }
 );
 
 function refresh() {

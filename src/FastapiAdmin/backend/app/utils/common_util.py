@@ -121,8 +121,23 @@ def search_to_dict(search: Any, default: Any = None) -> dict | None:
         if field_name not in d:
             continue
         q_op = (field_info.json_schema_extra or {}).get("q")
-        if q_op:
-            d[field_name] = (q_op, d[field_name])
+        if not q_op:
+            continue
+        # 已经是上面预处理过的 (操作符, 值) 元组就不要再包一层：``*_time`` 列
+        # 会被上一段先转成 ``("between", [起, 止])``，这里再包一次就变成
+        # ``("between", ("between", [...]))``，``_resolve_condition`` 拿到的是
+        # 一个二元元组、两端都不是时间，``attr.between`` 直接抛类型错误。
+        if isinstance(d[field_name], tuple):
+            continue
+        # 区间字段必须正好两个端点。给一个或三个端点时不能落到
+        # ``("between", <长度不是 2 的列表>)`` —— 那个形状 ``_resolve_condition``
+        # 会当成「不认识的条件」直接返回 ``[]``，SQL 里什么都不拼，调用方拿到
+        # 全表却以为已经筛过了。宁可在这里抛 ValueError（HTTP 400），也不要静默忽略。
+        if q_op == "between":
+            val = d[field_name]
+            if not isinstance(val, list) or len(val) != 2:
+                raise ValueError(f"参数 {field_name} 是区间过滤，需要正好两个值（起, 止），收到 {len(val) if isinstance(val, list) else 1} 个")
+        d[field_name] = (q_op, d[field_name])
     return d
 
 

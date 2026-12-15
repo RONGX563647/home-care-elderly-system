@@ -3,10 +3,9 @@
 对应物理表 ``智能设备台账表``。金额字段单位一律为「分」。
 """
 
-from datetime import date
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -78,6 +77,6 @@ class DeviceQueryParam(EldercareQueryBase):
     vendor: str | None = Field(None, description='厂商', json_schema_extra={'q': 'eq'})
     install_date: date | None = Field(None, description='安装日期', json_schema_extra={'q': 'eq'})
     online_status: int | None = Field(None, description='在线状态', json_schema_extra={'q': 'eq'})
-    last_online: datetime | None = Field(None, description='最后在线时间', json_schema_extra={'q': 'between'})
+    last_online: list[datetime] | None = Field(None, description='最后在线时间', json_schema_extra={'q': 'between'})
     battery: int | None = Field(None, description='电量百分比', json_schema_extra={'q': 'eq'})
     status: int | None = Field(None, description='状态', json_schema_extra={'q': 'eq'})

@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -71,4 +71,4 @@ class SubsidyQueryParam(EldercareQueryBase):
     amount: int | None = Field(None, description='补贴金额（分）', json_schema_extra={'q': 'eq'})
     audit_status: int | None = Field(None, description='审核状态', json_schema_extra={'q': 'eq'})
     auditor: str | None = Field(None, description='审核人', json_schema_extra={'q': 'eq'})
-    audit_time: datetime | None = Field(None, description='审核时间', json_schema_extra={'q': 'between'})
+    audit_time: list[datetime] | None = Field(None, description='审核时间', json_schema_extra={'q': 'between'})

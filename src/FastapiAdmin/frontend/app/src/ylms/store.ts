@@ -8,7 +8,9 @@
  * - 移动端仅演示三个角色：老人端 / 家属端 / 护理员端，角色在「我的」中切换
  */
 import type { AlertItem, Elder, Order, OrderTrace, ServiceItem, YlmsState } from './seed'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
+import { ACCESS_TOKEN_KEY } from '@/constants'
+import { Storage } from '@/utils/storage'
 import { seed } from './seed'
 
 const STORAGE_KEY = 'ylms_h5_state_v2'
@@ -85,6 +87,9 @@ function loadPrefs(): MobilePrefs {
 export const ylms = reactive<YlmsState>(loadState())
 export const mobile = reactive<MobilePrefs>(loadPrefs())
 
+/** 当前数据来源：seed=本地演示数据；remote=已成功从后端水合 */
+export const dataSource = ref<'seed' | 'remote'>('seed')
+
 let prefsTimer: ReturnType<typeof setTimeout> | undefined
 
 /** 持久化：数据与角色偏好分两个 key，避免角色切换污染业务数据 */
@@ -104,6 +109,7 @@ export function persist() {
 export function resetDemoData() {
   Object.assign(ylms, clone(seed))
   Object.assign(mobile, clone(defaultPrefs))
+  dataSource.value = 'seed'
   try {
     uni.removeStorageSync(STORAGE_KEY)
     uni.removeStorageSync(PREFS_KEY)
@@ -113,10 +119,54 @@ export function resetDemoData() {
   }
 }
 
+// ──────── 后端数据水合 ────────
+
+/** 水合进行中的 Promise（并发调用共享同一次请求，避免重复拉取） */
+let hydrateTask: Promise<boolean> | undefined
+
+/**
+ * 从后端水合演示数据。
+ *
+ * - 只在有登录 token 时尝试：无 token 时 http 层会判定「未登录」并跳登录页，
+ *   演示端必须能纯离线运行，所以这里直接跳过。
+ * - 任何失败都不抛出、不清空本地数据，保持 `dataSource = 'seed'`。
+ * - 页面无需 await；数据写回 `ylms` 后视图自动刷新。
+ */
+export function hydrate(): Promise<boolean> {
+  if (hydrateTask)
+    return hydrateTask
+
+  let token: string | null = null
+  try {
+    token = Storage.get<string>(ACCESS_TOKEN_KEY) || null
+  }
+  catch {
+    token = null
+  }
+  if (!token)
+    return Promise.resolve(false)
+
+  hydrateTask = import('./api')
+    .then(mod => mod.hydrateMobileData())
+    .then((ok) => {
+      dataSource.value = ok ? 'remote' : 'seed'
+      return ok
+    })
+    .catch(() => {
+      dataSource.value = 'seed'
+      return false
+    })
+    .finally(() => {
+      hydrateTask = undefined
+    })
+  return hydrateTask
+}
+
 // ──────── 通用格式化 ────────
 
-export const money = (n?: number) =>
-  `¥${Number(n ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export function money(n?: number) {
+  return `¥${Number(n ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
 
 export const money0 = (n?: number) => `¥${Number(n ?? 0).toLocaleString('zh-CN')}`
 

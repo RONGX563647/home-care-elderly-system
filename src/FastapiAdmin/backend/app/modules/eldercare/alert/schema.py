@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -75,8 +75,8 @@ class AlertQueryParam(EldercareQueryBase):
     device_id: str | None = Field(None, description='设备ID', json_schema_extra={'q': 'eq'})
     alert_type: int | None = Field(None, description='类型', json_schema_extra={'q': 'eq'})
     alert_level: int | None = Field(None, description='等级', json_schema_extra={'q': 'eq'})
-    trigger_time: datetime | None = Field(None, description='触发时间', json_schema_extra={'q': 'between'})
-    resp_time: datetime | None = Field(None, description='响应时间', json_schema_extra={'q': 'between'})
+    trigger_time: list[datetime] | None = Field(None, description='触发时间', json_schema_extra={'q': 'between'})
+    resp_time: list[datetime] | None = Field(None, description='响应时间', json_schema_extra={'q': 'between'})
     handler: str | None = Field(None, description='响应人', json_schema_extra={'q': 'eq'})
     result: str | None = Field(None, description='处置结果', json_schema_extra={'q': 'eq'})
     status: int | None = Field(None, description='状态', json_schema_extra={'q': 'eq'})

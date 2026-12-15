@@ -41,6 +41,13 @@ EXPECTED_MODULES = {
 }
 
 
+#: 只读聚合模块的路由前缀。它没有物理表，因此既不在 ``EXPECTED_MODULES`` 里，
+#: 也不参与标准七件套 / detail-by-code / 每模块权限命名空间的参数化断言。
+#: 显式列出而不是「凡是不在 EXPECTED_MODULES 里的都跳过」：后者会把「某个真实
+#: 模块漏登记」也从断言里漏过去，测试就失去了对账意义。
+STATS_SLUG = "stats"
+
+
 @pytest.fixture(scope="module")
 def openapi_paths() -> dict:
     """构建一次应用并取 OpenAPI paths（模块级复用，避免重复建 app）。"""
@@ -54,7 +61,8 @@ def openapi_paths() -> dict:
 
 
 def test_router_and_model_counts() -> None:
-    assert len(ELDERCARE_ROUTERS) == 21
+    # 21 张业务表各一个 CRUD 路由 + 1 个只读统计路由；MODELS 仍只有 21 个模型。
+    assert len(ELDERCARE_ROUTERS) == 22
     assert len(MODELS) == 21
 
 
@@ -66,7 +74,7 @@ def test_eldercare_domain_is_registered() -> None:
 def test_router_prefixes() -> None:
     prefixes = {r.prefix for r in ELDERCARE_ROUTERS}
     expected = {f"/{slug}" for _code, slug in EXPECTED_MODULES.values()}
-    assert prefixes == expected
+    assert prefixes == expected | {f"/{STATS_SLUG}"}
 
 
 def test_router_tags_are_prefixed() -> None:
@@ -82,7 +90,16 @@ def test_router_tags_are_prefixed() -> None:
 
 def test_total_eldercare_path_count(openapi_paths: dict) -> None:
     eldercare = [p for p in openapi_paths if p.startswith("/eldercare/")]
-    assert len(eldercare) == 159, f"期望 159 个接口，实际 {len(eldercare)}"
+    # 159 = 21 张表 × 7 个标准接口 + 6 个业务码表各多一个 detail-by-code；
+    # 163 = 159 + 统计模块的 overview / settle / reconcile / report 四个只读接口。
+    assert len(eldercare) == 163, f"期望 163 个接口，实际 {len(eldercare)}"
+
+
+@pytest.mark.parametrize("name", ["overview", "settle", "reconcile", "report"])
+def test_stats_endpoints_exist(openapi_paths: dict, name: str) -> None:
+    """统计模块只有四个只读接口，不受上面七件套模板覆盖，单独钉住。"""
+    path = f"/eldercare/{STATS_SLUG}/{name}"
+    assert path in openapi_paths, f"缺少接口 {path}"
 
 
 @pytest.mark.parametrize("slug", [slug for _code, slug in EXPECTED_MODULES.values()])
@@ -185,7 +202,8 @@ def test_permissions_are_named_per_module() -> None:
             for perm in collect(route.dependant):
                 assert pattern.match(perm), f"{route.path} 的权限串不合规：{perm}"
                 checked += 1
-    assert checked == 159, f"应校验 159 条权限声明，实际 {checked}"
+    # 163 = 21 张表 × 7 条 + 6 条 detail-by-code + 统计模块 4 条 stats:query
+    assert checked == 163, f"应校验 163 条权限声明，实际 {checked}"
 
 
 def test_each_module_uses_its_own_permission_namespace() -> None:
@@ -199,6 +217,8 @@ def test_each_module_uses_its_own_permission_namespace() -> None:
         return found
 
     slug_to_pkg = {slug: pkg for pkg, (_code, slug) in EXPECTED_MODULES.items()}
+    # 统计模块不在 EXPECTED_MODULES（没有表），但它同样遵守「包名段 = 前缀」。
+    slug_to_pkg[STATS_SLUG] = STATS_SLUG
     for router in ELDERCARE_ROUTERS:
         pkg = slug_to_pkg[router.prefix.strip("/")]
         for route in router.routes:

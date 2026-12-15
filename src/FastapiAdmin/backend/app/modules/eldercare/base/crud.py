@@ -21,10 +21,8 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_crud import CRUDBase
-from app.core.base_schema import AuthSchema
 from app.core.exceptions import CustomException
 from app.core.logger import logger
 

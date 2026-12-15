@@ -3,7 +3,7 @@
 对应物理表 ``社区网格表``。金额字段单位一律为「分」。
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 

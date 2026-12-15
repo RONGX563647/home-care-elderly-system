@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -71,7 +71,7 @@ class OrderLogQueryParam(EldercareQueryBase):
     """
 
     order_id: str | None = Field(None, description='工单ID', json_schema_extra={'q': 'eq'})
-    event_time: datetime | None = Field(None, description='事件时间', json_schema_extra={'q': 'between'})
+    event_time: list[datetime] | None = Field(None, description='事件时间', json_schema_extra={'q': 'between'})
     event_type: int | None = Field(None, description='事件类型', json_schema_extra={'q': 'eq'})
     operator: str | None = Field(None, description='操作人', json_schema_extra={'q': 'eq'})
     from_status: int | None = Field(None, description='变更前状态', json_schema_extra={'q': 'eq'})

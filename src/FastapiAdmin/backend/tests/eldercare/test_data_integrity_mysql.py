@@ -212,9 +212,14 @@ def test_partition_pruning_via_explain(conn) -> None:
 
 
 def test_check_constraints_reject_bad_data(conn) -> None:
-    """CHECK 约束若被 MySQL 静默忽略，脏数据就能写进去 —— 这里实打实地试一次。"""
+    """CHECK 约束若被 MySQL 静默忽略，脏数据就能写进去 —— 这里实打实地试一次。
+
+    断言到具体错误号（3819 = CHECK constraint is violated），而不是「抛了
+    任何异常就算过」：语法写错、连接断开同样会抛异常，那样这条测试就永远绿。
+    """
+    pymysql = pytest.importorskip("pymysql", reason="需要 pymysql：pip install pymysql")
     with conn.cursor() as cur:
-        with pytest.raises(Exception):
+        with pytest.raises(pymysql.err.MySQLError) as excinfo:
             cur.execute("""
                 INSERT INTO t_elder (elder_id, name, gender, birth_date, id_card, ability_level,
                                      subsidy_type, living_arrange, main_supporter, service_status,
@@ -222,6 +227,7 @@ def test_check_constraints_reject_bad_data(conn) -> None:
                 VALUES ('999999999999', '非法性别', 'X', '1900-01-01', '999999190001010000',
                         1, 0, 0, 0, 1, 0, NOW(3), NOW(3))
             """)
+    assert excinfo.value.args[0] == 3819, f"期望 CHECK 约束报错(3819)，实际 {excinfo.value}"
 
 
 # ── 数据量与勾稽 ──────────────────────────────────────────────────
@@ -283,7 +289,12 @@ def test_all_verify_checks_pass(conn, sql_dir: Path) -> None:
 
 
 def test_business_code_uniqueness(conn) -> None:
-    """业务码在真库上确实由唯一索引兜底，不依赖应用层查重。"""
+    """业务码在真库上确实由唯一索引兜底，不依赖应用层查重。
+
+    同 ``test_check_constraints_reject_bad_data``：断言错误号 1062（Duplicate
+    entry），而不是任何异常都算 —— 表名拼错也会抛异常，那样测试形同虚设。
+    """
+    pymysql = pytest.importorskip("pymysql", reason="需要 pymysql：pip install pymysql")
     for table, column in [
         ("t_community", "community_id"),
         ("t_elder", "elder_id"),
@@ -292,12 +303,13 @@ def test_business_code_uniqueness(conn) -> None:
         ("t_order", "order_id"),
         ("t_bill", "bill_id"),
     ]:
-        with pytest.raises(Exception):
+        with pytest.raises(pymysql.err.IntegrityError) as excinfo:
             with conn.cursor() as cur:
                 cur.execute(f"""
                     INSERT INTO `{table}` (`{column}`)
                     SELECT `{column}` FROM `{table}` LIMIT 1
                 """)
+        assert excinfo.value.args[0] == 1062, f"{table}.{column} 未被唯一索引拦住：{excinfo.value}"
 
 
 def test_money_columns_are_integer_cents(conn) -> None:

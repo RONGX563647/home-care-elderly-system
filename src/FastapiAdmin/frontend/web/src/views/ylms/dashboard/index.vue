@@ -29,6 +29,33 @@
       </div>
     </div>
 
+    <!-- 后端实时指标：仅在后端数据水合成功后展示，演示模式完全隐藏 -->
+    <YlmsCard v-if="isRemote && backendOverview" title="后端实时指标" icon="ri:cloud-line">
+      <template #extra>
+        <span class="ylms-tiny">{{ backendOverview.today }} · 接口 /eldercare/stats/overview</span>
+      </template>
+      <div class="ylms-grid-4">
+        <YlmsStat label="老人档案" :value="backendOverview.elder.total" unit="人" :detail="`在服务 ${backendOverview.elder.in_service} 人`" tone="primary" />
+        <YlmsStat label="服务工单" :value="backendOverview.order.total" unit="单" :detail="`未结算 ${backendOverview.order.unpaid} 单`" />
+        <YlmsStat label="告警记录" :value="backendOverview.alert.total" unit="条" :detail="`未闭环 ${backendOverview.alert.open} · 超时 ${backendOverview.alert.overtime}`" :tone="backendOverview.alert.open ? 'danger' : 'success'" />
+        <YlmsStat label="护理员" :value="backendOverview.caregiver.total" unit="人" :detail="`在岗 ${backendOverview.caregiver.on_duty} 人`" />
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="ylms-tiny">
+          服务商 {{ backendOverview.provider.total }} 家（在营 {{ backendOverview.provider.active }} 家 ·
+          {{ pct(backendOverview.provider.active, backendOverview.provider.total) }}） · 待结算
+          {{ backendOverview.pending_settle }} 单
+        </span>
+        <span class="ylms-tiny">
+          近 7 日工单：
+          <b v-for="(n, i) in backendOverview.week.counts" :key="i" class="ml-1">
+            {{ backendOverview.week.labels[i] ?? "—" }} {{ n }}
+          </b>
+          <span class="ml-1">合计 {{ backendWeekTotal }} 单</span>
+        </span>
+      </div>
+    </YlmsCard>
+
     <div class="ylms-grid-3">
       <YlmsStat
         label="待派单"
@@ -262,7 +289,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Plus, Refresh } from "@element-plus/icons-vue";
@@ -272,6 +299,7 @@ import {
   canDispatch,
   demoNowSeconds,
   elderName,
+  isRemote,
   itemName,
   money,
   orderAmounts,
@@ -280,6 +308,8 @@ import {
   statusType,
   ylms,
 } from "../shared/store";
+import { loadOverview, pct } from "../shared/backend-stats";
+import type { StatsOverview } from "@/api/module_eldercare/types";
 
 defineOptions({ name: "YlmsDashboard" });
 
@@ -320,6 +350,31 @@ const providerRanks = computed(() =>
       text: String(p.credit),
       tone: (p.credit < 80 ? "warning" : "") as "" | "warning",
     }))
+);
+
+// ──────── 后端实时指标（仅 remote 模式） ────────
+
+const backendOverview = ref<StatsOverview | null>(null);
+
+const backendWeekTotal = computed(() =>
+  (backendOverview.value?.week.counts ?? []).reduce((a, b) => a + b, 0)
+);
+
+/**
+ * 水合由页面外壳（`ylms-page.vue`）在 onMounted 发起，完成时间不确定，
+ * 因此监听 `isRemote`：确认为后端数据源后再拉一次统计接口；失败保持 null、
+ * 该区块不渲染，演示内容不受影响。
+ */
+watch(
+  isRemote,
+  async (remote) => {
+    if (!remote) {
+      backendOverview.value = null;
+      return;
+    }
+    backendOverview.value = await loadOverview();
+  },
+  { immediate: true }
 );
 
 const mapPins = [

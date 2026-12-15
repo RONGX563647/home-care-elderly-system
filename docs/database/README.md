@@ -934,7 +934,7 @@ t_provider → t_credit / t_supervision
 |---|---|---|---|
 | 库层 | 主键 / 唯一键 / 外键 / CHECK | 结构完整性、枚举合法性、金额勾稽 | 每次写入 |
 | 脚本层 | `sql/03_verify.sql` 42 条检查 | 跨表勾稽、状态机一致性、字段合法性 | 数据导入后、上线前 |
-| 测试层 | `tests/eldercare/` 489 个测试 | 行为正确性（ORM、CRUD、Service、Schema、路由）+ 真库勾稽 | CI |
+| 测试层 | `tests/eldercare/` 846 个测试 | 行为正确性（ORM、CRUD、Service、Schema、路由、HTTP 契约）+ 真库勾稽 | CI |
 
 ### 12.2 42 条验证检查的分类
 
@@ -982,7 +982,7 @@ pytest tests/eldercare/test_data_integrity_mysql.py -v
 | V01—V42 | **全部返回 0** |
 | 分区裁剪 | `EXPLAIN` 显示 `partitions = p202601` |
 | ORM 与物理库列对比 | 21 张表 296 字段，**逐列逐序完全一致** |
-| 行为测试 | 489 个测试全部通过 |
+| 行为测试 | 846 个测试（默认 SQLite 层 835 通过、11 跳过；11 条仅 MySQL 用例加 `ELDERCARE_MYSQL=1` 后运行） |
 
 ---
 
@@ -1043,12 +1043,12 @@ id: Mapped[int] = mapped_column(
 ```python
 DOMAIN_CONTROLLERS: dict[str, list[APIRouter]] = {
     "/system": [...],
-    "/eldercare": ELDERCARE_ROUTERS,   # ← 21 个 router
+    "/eldercare": ELDERCARE_ROUTERS,   # ← 21 个 CRUD router + 1 个只读统计 router
     ...
 }
 ```
 
-21 个模块 × 7—8 个接口 = **159 个 `/eldercare/*` 路径**。这个数字由 `tests/eldercare/test_routers.py` 断言——少注册一个模块，测试立刻失败。
+21 个模块 × 7—8 个接口，加上只读统计模块 `/eldercare/stats/*` 的 4 个接口，共 **163 个 `/eldercare/*` 路径**。这个数字由 `tests/eldercare/test_routers.py` 断言——少注册一个模块，测试立刻失败。
 
 ### 13.5 查询参数到 SQL 的翻译链
 
@@ -1071,10 +1071,30 @@ SQL: column >= value
 | `test_orm_mapping.py` | 30 | 21 张表的映射、DDL 与 ORM 列序一致、审计列、软删除列、金额为 int、业务码唯一、分区列、关系双向解析 |
 | `test_crud_behavior.py` | 16 | 创建/更新/软删除/恢复、编号查重、分页口径、空 `in` 条件、`None` 条件 |
 | `test_service_behavior.py` | 20 | 业务码唯一性（创建/更新）、关键字检索、分页 total 与 items 同源、钩子顺序、空 ids 报错 |
-| `test_schema_contract.py` | 234 | 21 模块 × (三件套字段一致、更新全可选、操作符合法、日期字段不用等值、与 ORM 列对账) |
-| `test_routers.py` | 178 | 21 个 router 注册、159 个路径、HTTP 方法、权限串格式、中文 summary、无业务码表不暴露接口 |
-| `test_data_integrity_mysql.py` | 11 | 真库 DDL 加载、行数基线、42 条勾稽、分区裁剪、CHECK 约束、唯一键 |
-| **合计** | **489** | 全部通过 |
+| `test_service_rules.py` | 205 | 21 个模块的业务规则逐条验证：引用完整性（`Reference` + `must_get`）、状态机（工单 0→5、投诉、巡检整改）、跨表金额勾稽 |
+| `test_schema_contract.py` | 255 | 21 模块 × (三件套字段一致、更新全可选、操作符合法、日期字段不用等值、**`between` 字段必须是 `list[datetime]`**、与 ORM 列对账) |
+| `test_routers.py` | 182 | 22 个 router 注册、163 个路径、HTTP 方法、权限串格式、中文 summary、无业务码表不暴露接口 |
+| `test_stats_service.py` | 22 | 只读统计模块：总览口径、结算分期、对账 4 项检查、报表区间边界 |
+| `test_api_http.py` | 42 | HTTP 契约：统一信封、分页、查询参数翻译、CRUD 往返、状态机/补贴上限等业务规则穿透到 HTTP 层的错误码与文案、权限 403、统计接口形状 |
+| `test_api_integration.py` | 63 | 21 模块 × (`/all` 信封与过滤、分页信封形状、`detail-by-code` 有/无业务码两种模块)；统计接口在真有数据的月份上的口径与时序边界 |
+| `test_data_integrity_mysql.py` | 11 | 真库 DDL 加载、行数基线、42 条勾稽、分区裁剪、CHECK 约束、唯一键（仅 MySQL） |
+| **合计** | **846** | 835 通过、11 跳过 |
+
+服务层测试分成两份：`test_service_behavior.py` 测 CRUD 编排（分页口径、钩子顺序、出参组装），`test_service_rules.py` 按模块逐条测业务规则（引用完整性、状态机、金额勾稽），上游数据统一由 `factories.py` 按依赖顺序构造。`test_data_integrity_mysql.py` 的 11 条用例只在 `ELDERCARE_MYSQL=1` 时运行，默认 SQLite 层跳过这 11 条，所以 `pytest tests/eldercare` 报 835 passed、11 skipped。
+
+`test_api_http.py` 用 `httpx.ASGITransport` 在进程内直接打 ASGI 应用（不启 uvicorn、不连 Redis），只覆盖 `get_current_user` 与 `db_getter` 两个依赖，因此它验证的是**真实的路由 → 依赖 → 服务 → 数据库整条链路**，包括 `RequestValidationError` → 422、`ValueError` → 400、`CustomException` → 业务码映射这些只有走 HTTP 才会触发的分支。
+
+`test_api_integration.py` 的模块清单不写死：它从 `ELDERCARE_ROUTERS` 与 OpenAPI 里实际存在的 `detail-by-code/{code}` 路径反推「21 个模块、12 个有业务码、9 个没有」，新增第 22 个模块时断言会自动跟上，不会因为漏改常量而变成假绿。
+
+前端另有一份**可选**的真实后端冒烟：`frontend/web/src/views/ylms/shared/__tests__/live-backend.spec.ts`。它默认 `describe.skip`，只在设了 `YLMS_LIVE_BASE` 时运行，直接用 `fetch` 打真后端、再把响应喂给 `adaptSnapshot`，校验的是「后端真的返回了适配层假定的那些字段」——这是 mock 单测证明不了的部分：
+
+```bash
+# 后端按 3.1 起了演示库之后
+cd frontend/web
+YLMS_LIVE_BASE=http://127.0.0.1:8013 npx vitest run src/views/ylms/shared/__tests__/live-backend.spec.ts
+```
+
+CI 不跑它：CI 没有灌好演示数据的库，也没有起后端。
 
 ---
 
@@ -1188,7 +1208,7 @@ SELECT COUNT(*) FROM t_order_log_archive;               -- 原来的 316 行
 | `sql/02_test_data.sql` | 3448 行 / 562 KB | 3288 行测试数据 |
 | `sql/03_verify.sql` | 195 | 42 条一致性检查 + 分区裁剪探针 + 行数统计 |
 | `sql/gen_test_data.py` | 626 | 测试数据生成器（固定随机种子） |
-| `docs/database/README.md` | 1194 | 本文档：数据库设计说明书 |
+| `docs/database/README.md` | 1201 | 本文档：数据库设计说明书 |
 | `docs/database/diagrams/*.dot` | 6 个 / 539 行 | 图 1—6 的 Graphviz 源文件 |
 | `docs/database/diagrams/chart_row_counts.py` | 116 | 图 7 的 matplotlib 脚本 |
 | `docs/database/images/*.png` | 7 个 | 渲染后的配图 |

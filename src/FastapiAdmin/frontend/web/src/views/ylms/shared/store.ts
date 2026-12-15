@@ -10,6 +10,29 @@
 import { computed, reactive, ref } from "vue";
 import type { AlertItem, AuditRow, Order, OrderStatus, YlmsState } from "../data/seed";
 import { seed } from "../data/seed";
+import {
+  AssessmentAPI,
+  AddressAPI,
+  AlertAPI,
+  AuditAPI,
+  BillAPI,
+  CaregiverAPI,
+  CommunityAPI,
+  ComplaintAPI,
+  CreditAPI,
+  DeviceAPI,
+  ElderAPI,
+  FamilyAPI,
+  OrderAPI,
+  OrderLogAPI,
+  PriceRuleAPI,
+  ProviderAPI,
+  ServiceItemAPI,
+  SubsidyAPI,
+  VisitAPI,
+} from "@/api/module_eldercare";
+import type { RemoteSnapshot } from "./remote";
+import { adaptSnapshot } from "./remote";
 
 /** 数据版本：种子结构变化时 +1，旧版本缓存自动失效，避免整段种子数据被旧数组覆盖 */
 const STORAGE_VERSION = 2;
@@ -58,6 +81,9 @@ let persistTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** 本地持久化（刷新页面后保持处置结果，便于演示完整闭环） */
 export function persist() {
+  // 已连接后端时不再把远端数据写进演示缓存：否则下次以种子模式启动会把
+  // 真实数据混进示范数据，且「恢复示范数据」也无法回到干净状态。
+  if (dataSource.value === "remote") return;
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     try {
@@ -71,11 +97,166 @@ export function persist() {
 /** 恢复示范数据 */
 export function resetDemoData() {
   Object.assign(ylms, cloneSeed());
+  dataSource.value = "seed";
+  hydration = null;
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
     /* noop */
   }
+}
+
+// ──────── 数据源：演示种子 / 后端 ────────
+
+export type DataSource = "seed" | "remote";
+
+/** 当前数据源：`seed` = 本地示范数据；`remote` = 已由后端数据整体替换 */
+export const dataSource = ref<DataSource>("seed");
+
+/** 后端数据加载中（用于页头状态标签） */
+export const hydrating = ref(false);
+
+/** 是否已连接后端（模板里可直接用） */
+export const isRemote = computed(() => dataSource.value === "remote");
+
+/** 数据源标签文案 */
+export const dataSourceLabel = computed(() => (isRemote.value ? "已连接后端" : "演示数据"));
+
+/** 后端全量快照的拉取：任一接口失败都会抛出，由 `hydrateFromBackend` 统一兜底 */
+async function fetchSnapshot(): Promise<RemoteSnapshot> {
+  const page = { page_no: 1, page_size: 100 };
+  const [
+    communities,
+    elders,
+    families,
+    addresses,
+    assessments,
+    devices,
+    alerts,
+    providers,
+    caregivers,
+    items,
+    priceRules,
+    orders,
+    orderLogs,
+    bills,
+    subsidies,
+    complaints,
+    visits,
+    credits,
+    audit,
+  ] = await Promise.all([
+    CommunityAPI.all(undefined, { silent: true }),
+    ElderAPI.all(undefined, { silent: true }),
+    FamilyAPI.all(undefined, { silent: true }),
+    AddressAPI.all(undefined, { silent: true }),
+    AssessmentAPI.all(undefined, { silent: true }),
+    DeviceAPI.all(undefined, { silent: true }),
+    AlertAPI.all(undefined, { silent: true }),
+    ProviderAPI.all(undefined, { silent: true }),
+    CaregiverAPI.all(undefined, { silent: true }),
+    ServiceItemAPI.all(undefined, { silent: true }),
+    PriceRuleAPI.all(undefined, { silent: true }),
+    OrderAPI.all(undefined, { silent: true }),
+    OrderLogAPI.all(undefined, { silent: true }),
+    BillAPI.all(undefined, { silent: true }),
+    SubsidyAPI.all(undefined, { silent: true }),
+    ComplaintAPI.all(undefined, { silent: true }),
+    VisitAPI.all(undefined, { silent: true }),
+    CreditAPI.all(undefined, { silent: true }),
+    AuditAPI.list(page, { silent: true }),
+  ]);
+
+  return {
+    communities: communities.data.data ?? [],
+    elders: elders.data.data ?? [],
+    families: families.data.data ?? [],
+    addresses: addresses.data.data ?? [],
+    assessments: assessments.data.data ?? [],
+    devices: devices.data.data ?? [],
+    alerts: alerts.data.data ?? [],
+    providers: providers.data.data ?? [],
+    caregivers: caregivers.data.data ?? [],
+    items: items.data.data ?? [],
+    priceRules: priceRules.data.data ?? [],
+    orders: orders.data.data ?? [],
+    orderLogs: orderLogs.data.data ?? [],
+    bills: bills.data.data ?? [],
+    subsidies: subsidies.data.data ?? [],
+    complaints: complaints.data.data ?? [],
+    visits: visits.data.data ?? [],
+    credits: credits.data.data ?? [],
+    audit: audit.data.data?.items ?? [],
+  };
+}
+
+/** 水合的进行中/已完成 Promise（模块级守卫，见 `hydrateFromBackend`） */
+let hydration: Promise<boolean> | null = null;
+
+/** 实际执行一次拉取 + 适配 + 覆盖；失败时保持当前种子数据并返回 false */
+async function runHydration(baseDate: string): Promise<boolean> {
+  hydrating.value = true;
+  try {
+    const snapshot = await fetchSnapshot();
+
+    // 后端能连通但业务库是空的（只跑了框架迁移、还没导入 02_test_data.sql）时，
+    // 整体替换会把 10 个页面全部换成空数组——演示直接白屏。这种情况按「后端没数据」
+    // 处理，继续用演示数据，并在控制台说明原因，比静默替换更可诊断。
+    // 判据只看核心四类：老人、工单、服务商、服务项目。其余表（账单/补贴/设备…）
+    // 允许为空，缺了它们页面仍能渲染，且不能因此退回种子数据造成主键混用。
+    const core = (snapshot.elders?.length ?? 0) + (snapshot.orders?.length ?? 0) + (snapshot.providers?.length ?? 0) + (snapshot.items?.length ?? 0);
+    if (core === 0) {
+      console.warn("[ylms] 后端业务数据为空（老人/工单/服务商/服务项目均为 0 条），继续使用演示数据。导入 backend/sql/02_test_data.sql 后可切换为真实数据。");
+      dataSource.value = "seed";
+      return false;
+    }
+
+    const data = adaptSnapshot(snapshot, baseDate);
+
+    // 整体替换（而不是按 id 合并）：远端数据与种子是两套主键，混在一起会出现
+    // 同名老人在两个社区、工单引用不到服务商等不一致状态。
+    ylms.elders = data.elders;
+    ylms.items = data.items;
+    ylms.providers = data.providers;
+    ylms.caregivers = data.caregivers;
+    ylms.orders = data.orders;
+    ylms.alerts = data.alerts;
+    ylms.complaints = data.complaints;
+    ylms.subsidies = data.subsidies;
+    ylms.audit = data.audit;
+    if (data.ruleVersion !== "—") ylms.ruleVersion = data.ruleVersion;
+
+    dataSource.value = "remote";
+    return true;
+  } catch (error) {
+    // 不抛出：任何网络 / 鉴权 / 后端未就绪（接口未部署、权限不足）都退回演示数据，
+    // 页面不需要为「后端不可用」写分支。
+    console.warn("[ylms] 后端数据加载失败，继续使用演示数据：", error);
+    dataSource.value = "seed";
+    return false;
+  } finally {
+    hydrating.value = false;
+  }
+}
+
+/**
+ * 从后端加载全部业务数据。
+ *
+ * - **幂等**：模块级 Promise 缓存，10 个页面依次挂载也只发一次请求；
+ * - **不抛异常**：失败时保持种子数据、`dataSource` 回到 `seed`，返回 `false`；
+ * - **整体替换**：成功后 `ylms` 的业务数组被替换为后端数据，`dataSource = "remote"`。
+ *
+ * 页面只需在 `onMounted` 里调用一次（`ylms-page.vue` 已统一处理）。
+ */
+export function hydrateFromBackend(baseDate = ylms.today): Promise<boolean> {
+  if (!hydration) hydration = runHydration(baseDate);
+  return hydration;
+}
+
+/** 测试 / 演示复位：清掉幂等守卫，允许下一次重新拉取 */
+export function resetHydrationGuard() {
+  hydration = null;
+  dataSource.value = "seed";
 }
 
 // ──────── 角色与权限（FR-16：功能权限 + 数据权限分离） ────────
@@ -296,7 +477,6 @@ export function logAudit({ actor, action, target, detail, result }: AuditInput):
 export const auditRows = computed(() =>
   [...ylms.audit].sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0))
 );
-
 
 export const elderOf = (id: string) => ylms.elders.find((e) => e.id === id);
 export const itemOf = (id: string) => ylms.items.find((i) => i.id === id);

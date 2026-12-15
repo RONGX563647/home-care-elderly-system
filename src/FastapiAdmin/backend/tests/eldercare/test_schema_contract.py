@@ -161,6 +161,36 @@ def test_query_datetime_fields_use_range_operators(schemas) -> None:
     assert not bad, f"{schemas['pkg']} 的 DATETIME 字段用了等值匹配：{bad}"
 
 
+def test_between_operators_accept_two_endpoints(schemas) -> None:
+    """``q: between`` 的字段必须能收到**两个**端点，否则过滤器静默失效。
+
+    一个 query string 键只能给一个值。字段若声明成标量 ``datetime``，
+    ``search_to_dict`` 产出 ``("between", <单个时间>)``，而
+    ``CRUDBase._resolve_condition`` 只在值是二元 list/tuple 时才拼条件，
+    其余分支返回 ``[]`` —— 也就是**不报错、不过滤**，查询参数被悄悄丢掉。
+    声明成 ``list[datetime]``（与 ``BaseQueryParam.created_time`` 同形状）
+    才能真的走到 ``attr.between(起, 止)``。
+    """
+    import datetime as dt
+    import typing
+
+    bad = {}
+    for name, field in schemas["query"].model_fields.items():
+        if (field.json_schema_extra or {}).get("q") != "between":
+            continue
+        args = typing.get_args(field.annotation) or (field.annotation,)
+        # 去掉 NoneType，剩下的必须是「list[datetime]」这种可容纳两个端点的形状
+        real = [a for a in args if a is not type(None)]
+        if not real:
+            bad[name] = "没有类型"
+            continue
+        origin = typing.get_origin(real[0])
+        inner = typing.get_args(real[0])
+        if origin is not list or not any(a is dt.datetime for a in inner):
+            bad[name] = f"{real[0]!r}（应为 list[datetime]）"
+    assert not bad, f"{schemas['pkg']} 的 between 字段收不到区间：{bad}"
+
+
 # ── 与 ORM 列对账 ─────────────────────────────────────────────────
 
 

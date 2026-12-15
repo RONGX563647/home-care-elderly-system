@@ -26,7 +26,45 @@ _EXCEPTIONS_FILE = _APP_DIR / "core" / "exceptions.py"
 _STATUS_KWARG = "status_code="
 # 唯一允许的例外：FastAPI 路由装饰器的框架参数（如 @Router.post(..., status_code=201)），
 # 与「业务错误码 → HTTP 语义」无关；去掉它会改变创建类接口的 HTTP 语义（201→200），故白名单放行。
-_ROUTE_DECORATOR_LINE = re.compile(r"^\s*@\w+\.(get|post|put|patch|delete|head|options)\(")
+_ROUTE_METHODS = frozenset({"get", "post", "put", "patch", "delete", "head", "options"})
+
+
+def _route_decorator_status_code_lines(tree: ast.AST) -> set[int]:
+    """返回语法树中路由装饰器 ``status_code=`` 关键字所在行号。
+
+    用 AST 而不是逐行正则：装饰器可以写成多行（eldercare 的 21 个 controller 就是
+    ``@XRouter.post(`` 换行后写参数），逐行匹配会把参数行误判成业务代码。
+    """
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+                continue
+            if decorator.func.attr not in _ROUTE_METHODS:
+                continue
+            for keyword in decorator.keywords:
+                if keyword.arg == "status_code":
+                    lines.add(keyword.value.lineno)
+    return lines
+
+
+def _multiline_string_lines(tree: ast.AST) -> set[int]:
+    """返回多行字符串字面量内部的行号（不含起止行）。
+
+    代码生成器的模板是模块级三引号字符串，模板里的 ``status_code=`` 会被原样写进
+    生成结果，本身不是本文件的传参点；文档字符串里提到 ``status_code=`` 同理。
+    生成结果的 controller 由本测试自己的路由装饰器白名单覆盖。
+    """
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            start = getattr(node, "lineno", 0)
+            end = getattr(node, "end_lineno", start) or start
+            if end > start:
+                lines.update(range(start + 1, end + 1))
+    return lines
 
 
 # ── 1) 静态护栏：业务代码不得显式传 status_code ───────────────────────────────
@@ -36,19 +74,28 @@ def test_no_explicit_status_code_in_business_code() -> None:
     """app/ 下（除 core/exceptions.py）不得出现 status_code= 传参。"""
     violations: list[str] = []
     allowed: list[str] = []
+    template_allowed: list[str] = []
     for path in sorted(_APP_DIR.rglob("*.py")):
         if path == _EXCEPTIONS_FILE:
             continue
-        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        text = path.read_text(encoding="utf-8")
+        tree = ast.parse(text)
+        route_lines = _route_decorator_status_code_lines(tree)
+        template_lines = _multiline_string_lines(tree)
+        for lineno, line in enumerate(text.splitlines(), 1):
             if _STATUS_KWARG not in line:
                 continue
             record = f"{path.relative_to(_APP_DIR.parent)}:{lineno}: {line.strip()[:120]}"
-            if _ROUTE_DECORATOR_LINE.match(line):
+            if lineno in route_lines:
                 allowed.append(record)  # FastAPI 路由装饰器参数（框架语义，非业务错误码）
+                continue
+            if lineno in template_lines:
+                template_allowed.append(record)  # 生成器/文档字符串中的模板文本
                 continue
             violations.append(record)
     assert violations == [], f"业务代码出现显式 status_code 传参（应改为 code=... 或 CustomException.internal）：{violations}"
     assert allowed, "白名单为空：若路由装饰器写法变化请同步更新本测试"
+    assert template_allowed, "模板白名单为空：生成器模板若无 status_code，可删除此分支"
 
 
 def test_no_custom_exception_passes_status_code() -> None:

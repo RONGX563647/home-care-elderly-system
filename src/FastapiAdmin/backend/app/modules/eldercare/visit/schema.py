@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from app.modules.eldercare.base.schema import EldercareOutSchema, EldercareQueryBase
 
@@ -64,7 +64,7 @@ class VisitQueryParam(EldercareQueryBase):
     order_id: str | None = Field(None, description='工单ID', json_schema_extra={'q': 'eq'})
     elder_id: str | None = Field(None, description='老人ID', json_schema_extra={'q': 'eq'})
     visit_type: int | None = Field(None, description='类型', json_schema_extra={'q': 'eq'})
-    visit_time: datetime | None = Field(None, description='回访时间', json_schema_extra={'q': 'between'})
+    visit_time: list[datetime] | None = Field(None, description='回访时间', json_schema_extra={'q': 'between'})
     visitor: str | None = Field(None, description='回访人', json_schema_extra={'q': 'eq'})
     satisfaction: int | None = Field(None, description='满意度 1—5', json_schema_extra={'q': 'eq'})
     visit_result: str | None = Field(None, description='回访记录', json_schema_extra={'q': 'eq'})
