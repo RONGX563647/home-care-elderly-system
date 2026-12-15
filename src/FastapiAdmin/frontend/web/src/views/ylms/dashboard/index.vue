@@ -178,7 +178,7 @@
 
       <div class="ylms-stack">
         <YlmsCard title="网格地图" icon="ri:map-pin-2-line">
-          <template #extra><span class="ylms-tiny">{{ mapPins.length }} 网格 · {{ ylms.caregivers.length }} 名在岗</span></template>
+          <template #extra><span class="ylms-tiny">{{ mapPins.length }} 网格 · {{ onDutyCaregivers }} 名在岗</span></template>
           <div class="ylms-map">
             <span
               v-for="(pin, index) in mapPins"

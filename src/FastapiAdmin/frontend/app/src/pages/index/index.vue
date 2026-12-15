@@ -14,6 +14,7 @@ import {
   HOME_SERVICES,
   itemOf,
   mobile,
+  nowClock,
   openBooking,
   ordersOfElder,
   persist,
@@ -23,6 +24,7 @@ import {
   unpaidSummary,
   workerActiveOrder,
   workerTasks,
+  ylms,
 } from '@/ylms'
 import { ELDER_MESSAGES, FAMILY_MESSAGES } from '@/ylms/demo'
 import { useYlmsScan } from '@/ylms/useYlmsScan'
@@ -48,7 +50,8 @@ const elder = computed(() => currentElder())
 const careElder = computed(() => familyElder())
 
 const greeting = computed(() => {
-  const h = new Date().getHours()
+  // 与演示时钟一致（种子基准 14:12），避免真实时间与演示数据日期对不上
+  const h = Number(nowClock().slice(0, 2)) || 12
   if (h < 11)
     return '早上好'
   if (h < 14)
@@ -56,6 +59,12 @@ const greeting = computed(() => {
   if (h < 18)
     return '下午好'
   return '晚上好'
+})
+
+/** 演示日期（与 ylms.today 同源，改种子日期时首页不再写死） */
+const demoDate = computed(() => {
+  const [, m, d] = ylms.today.split('-')
+  return `${Number(m)} 月 ${Number(d)} 日`
 })
 
 /** 本周计划上门服务次数（演示口径） */
@@ -222,7 +231,7 @@ function goSubsidy() {
             {{ greeting }}，{{ elder.name }}
           </view>
           <view class="yl-sub">
-            12 月 14 日 · 晴 8℃ · 本周有 {{ weekVisits }} 次上门服务
+            {{ demoDate }} · 晴 8℃ · 本周有 {{ weekVisits }} 次上门服务
           </view>
         </view>
         <view class="yl-msg-btn" @click="ui.messages = true">
