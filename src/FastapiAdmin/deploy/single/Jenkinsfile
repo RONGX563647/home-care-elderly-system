@@ -276,11 +276,19 @@ REMOTE
                              bash -s" <<'REMOTE'
                         set -euo pipefail
                         MYSQL_PW=$(docker exec "$MYSQL_C" sh -c 'printf %s "$MYSQL_ROOT_PASSWORD"')
-                        # 关键：脚本本身是从 stdin 喂进来的，所有 docker exec 必须加
-                        # --interactive=false（-i 会把后面的脚本行当成自己的 stdin 吃掉，
-                        # 结果是 DROP DATABASE 之后一行都不执行，静默成功）。
+
+                        # 这段脚本本身是从 stdin 喂给远端 bash 的，所以任何带 -i 的
+                        # docker exec 都会把后面的脚本行当成自己的 stdin 吃掉——
+                        # 表现是「执行完第一条命令，剩余脚本静默消失」，且退出码仍为 0。
+                        # 因此：
+                        #   mysql_exec 不带 -i（-e 不需要 stdin）
+                        #   mysql_load 带 -i，但用 `cat file |` 显式供给 stdin
                         mysql_exec() {
                           docker exec -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
+                        }
+                        mysql_load() {
+                          cat "$1" | docker exec -i -e MYSQL_PWD="$MYSQL_PW" \
+                            "$MYSQL_C" mysql -uroot "$2"
                         }
 
                         # 先停应用：DROP DATABASE 会让连接池里的连接全部失效，
