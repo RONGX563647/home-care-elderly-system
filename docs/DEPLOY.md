@@ -199,6 +199,80 @@ docker volume rm fastapiadmin_mysql_data    # 卷名前缀取决于 compose 项�
 
 ---
 
+## 4.5 方式三：Jenkins 单容器部署到 111（前后端同镜像）
+
+`src/FastapiAdmin/deploy/single/` 是一套完整的上线套件：**一个容器里同时跑
+uvicorn 和 nginx**，`/web`（Web 后台）、`/app`（H5）、`/api/v1`（接口）由容器内
+nginx 统一提供；MySQL / Redis 直接复用服务器上已有的 1Panel 容器，不再另起一套。
+
+### 4.5.1 文件构成
+
+| 文件 | 作用 |
+|---|---|
+| `Jenkinsfile` | 8 个阶段：克隆 → 工具链 → 构建 Web → 构建 H5 → 构建镜像 → 传输加载 → 初始化 SQL → 启动自检 |
+| `Dockerfile` | python:3.12-slim + nginx-light，一次镜像含后端 + Web + H5 |
+| `nginx.conf` | `/` → `/web/`；`= /healthz` → 后端健康检查；`/api/v1` 去前缀反代 8001 |
+| `entrypoint.sh` | 起 uvicorn → 轮询健康 → watchdog → `exec nginx` |
+| `env.template` | `.env` 模板，`__XXX__` 占位符由 `render-env.sh` 替换 |
+| `render-env.sh` | 在服务器侧从现有容器读口令并渲染 `.env`（600，不打印任何口令） |
+| `docker-compose.yml` | 服务 `ylms`，端口 `${APP_PORT:-8680}:8680` |
+
+### 4.5.2 四个必须知道的事实
+
+1. **端口前缀由 nginx 剥掉**。后端 `ROOT_PATH=/api/v1` 只影响文档与 URL 生成，
+   路由实际挂在根上（`/eldercare/...`）。nginx 用
+   `rewrite ^/api/v1(/.*)$ $1 break;` 去掉前缀再反代。
+
+2. **`HTTPS_REDIRECT_ENABLED` / `TRUSTED_HOST_ENABLED` 必须在 `.env` 里关掉**。
+   `ENVIRONMENT=prod` 时这两项默认为 `true`，容器内只有 HTTP，一开就会把所有
+   请求 301 到一个并不存在的 https；`curl -f` 又把 301 当成功，于是出现
+   「容器健康、但页面全跳走」的假健康。健康检查因此显式断言状态码等于 200。
+
+3. **SQL 初始化脚本不能带 `docker exec -i`**。远端脚本是通过
+   `ssh "bash -s"` 从 stdin 喂进去的，`docker exec -i` 会把 heredoc 里后续的
+   脚本行当作自己的 stdin 吃掉——表现为「DROP 之后一行都不执行、退出码仍是 0」。
+   所以 `mysql_exec` 不带 `-i`，需要灌文件的 `mysql_load` 用
+   `cat file | docker exec -i` 显式供给 stdin。
+
+4. **演示模式（`DEMO_MODE`）默认关闭**。种子数据的 `ip_white_list` 只有
+   `127.0.0.1`，而浏览器请求经 docker 网关过来是 `172.17.0.1`，命中不了白名单；
+   开着演示模式时除登录外所有写操作都会返回 400「演示环境，禁止操作」。
+
+### 4.5.3 首次部署
+
+```bash
+# 1) Jenkins 侧：把 Jenkinsfile 放进模板目录并注册 job（一次即可）
+#    /var/jenkins_home/deploy-template/Jenkinsfile-ylms + 01-bootstrap.groovy 的 jobs 列表
+# 2) 触发
+jenkins-cli build ylms-deploy
+```
+
+流水线参数：`APP_ENV`（prod/dev）、`INIT_SQL`（会 **DROP 整个库**）、
+`SEED_DATA`、`DEMO_MODE`。
+
+`INIT_SQL=true` 时服务器上执行的是：停应用 → `DROP DATABASE` → `01_schema.sql`
+→（可选）`02_test_data.sql` → `03_verify.sql` 全 0 才继续。**对已有数据的库
+不要开这个参数。**
+
+### 4.5.4 云服务器安全组（实测踩过）
+
+服务在服务器本机完全正常（`127.0.0.1:8680`、容器 IP 均 200），但从外网访问
+`http://<公网IP>:8680` 不通。排查结论：
+
+- 服务器内部 iptables/nftables **没有**拦 8680（INPUT policy 是 accept，
+  DNAT 规则已生成，`DOCKER` 链也有对应放行）；
+- 同机 `8686`/`8687`/`8091` 端口外网可达，唯独 8680 不行；
+- 服务器上跑着腾讯云 `barad_agent` / `YunJing`，过滤在 iptables 之上。
+
+**需要在腾讯云控制台 → 轻量应用服务器/安全组 → 入站规则里手动放行 TCP 8680。**
+这不是仓库里能解决的配置。
+
+若不方便改安全组，可复用已有的 openresty 反代：在 `/www/sites/<域名>/proxy/`
+下把 `location ^~ / { proxy_pass http://127.0.0.1:8680; }` 加上即可
+（现有 `wms.rongx.top` → 8091、`app.rongx.top` → 8686 都是这个套路）。
+
+---
+
 ## 5. 权限与菜单
 
 - 每个业务路由都带 `AuthPermission`（形如 `module_eldercare:order:query`），共 105 个权限串，
