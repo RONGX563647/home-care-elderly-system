@@ -1,0 +1,85 @@
+# =============================================================================
+# 居家养老智慧服务管理系统 —— 111 服务器部署（单容器）
+#
+# 一个容器内跑：uvicorn(8001) + nginx(8680，/web、/app、/api/v1、/static)。
+# 中间件复用宿主机已有容器（1panel-network 内直连，不走端口映射、不出公网）：
+#   MySQL  1Panel-mysql-VDKo   库 ylms
+#   Redis  1Panel-redis-RrQu   db 2（db1 给其他项目用，这里隔离键空间）
+#
+# 说明：
+#   * 本文件首次部署时由 Jenkinsfile 写入 /opt/ylms/docker-compose.yml；
+#     之后 Jenkins 只用 `docker load` + `up -d --force-recreate`，不再覆盖。
+#   * .env 由 Jenkinsfile 生成（含从服务器现有容器取到的中间件口令），
+#     不写进仓库、不进镜像。
+#   * 应用容器本身不发布 80/443：宿主机 80/443 已被 1Panel openresty 占用。
+#     对外入口由 openresty 反代到 127.0.0.1:8680，见 docs/DEPLOY.md。
+# =============================================================================
+
+services:
+  ylms:
+    image: ylms-app:${BUILD_TAG:-latest}
+    container_name: ylms-app
+    restart: unless-stopped
+    platform: linux/amd64
+
+    ports:
+      # 对外直接暴露 8680（与 bej 的 8686/8687 同一套路，不依赖改 openresty 配置）；
+      # 需要走域名/HTTPS 时再加一层 openresty 反代到 127.0.0.1:8680 即可
+      - "${APP_PORT:-8680}:8680"
+
+    env_file:
+      - .env
+
+    environment:
+      - TZ=Asia/Shanghai
+      # HTTPS_REDIRECT_ENABLED / TRUSTED_HOST_ENABLED / DEMO_ENABLE 都写在 .env 里，
+      # 这里不再重复——compose 的 environment 优先级更高，写在这里会把 .env 覆盖掉，
+      # 让「改 .env 即生效」变成假话。
+
+    volumes:
+      # 用户上传文件与运行日志必须持久化，否则重建容器就丢
+      - ylms-upload:/home/static/upload
+      - ylms-logs:/home/logs
+
+    networks:
+      - 1panel-network
+
+    # ── 资源上限（机器 40G 盘 / 已有多个 Java 服务，这里给足但别撑爆）─────────
+    mem_limit: 1g
+    memswap_limit: 1g
+    cpus: "1.5"
+    pids_limit: 512
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      # 走容器内 nginx 的 /healthz → 后端 /monitor/health/check（DB+Redis 都要通）。
+      # 必须显式校验 200：curl -f 把 301/302 当成成功，一旦 HTTPS 重定向没关掉，
+      # 容器会「假健康」——外面每个请求都在跳到一个并不存在的 https。
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:8680/healthz | grep -qx 200"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+volumes:
+  ylms-upload:
+  ylms-logs:
+
+networks:
+  1panel-network:
+    external: true

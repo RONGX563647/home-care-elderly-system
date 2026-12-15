@@ -95,3 +95,8 @@ tmp
 docker/secrets/*.pem
 docker/secrets/*.key
 docker/secrets/*.crt
+
+# ===== 例外：前端构建脚本 =====
+# web/vite.config.ts 直接 import ./build/vitePluginStart，这两份源码是构建必需项；
+# 上面的 `build` 规则本意是忽略 Python/前端构建产物，误伤了它们，导致全新 clone 无法构建。
+!frontend/web/build/

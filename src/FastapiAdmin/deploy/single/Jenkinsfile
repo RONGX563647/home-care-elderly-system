@@ -1,0 +1,395 @@
+// =============================================================================
+// 居家养老智慧服务管理系统 —— 单容器（前后端同镜像）+ 复用服务器已有中间件 + SQL 初始化
+//
+// 流程：
+//   Checkout → 工具链 → 构建 Web → 构建 H5 → 构建镜像
+//   → 传输/加载镜像 → 写 .env → (重建库 + 灌 SQL 校验) → compose up → 健康自检
+//
+// 为什么这样写（实测过的事实）：
+//   1. 111 没有 java/mvn/node，所有构建都在 Jenkins 容器内完成，产物用
+//      docker save → scp → docker load 运过去。
+//   2. Jenkins 容器内 github.com / api.github.com 被 hosts 指到 127.0.0.1，
+//      gitee 上没有本仓库，codeload 只有 ~20-40KB/s；因此走 ghfast.top 镜像浅克隆。
+//   3. Jenkins 自带 node 20.18.0，而 web 用的 vite 7 要求 20.19+；工具链在
+//      /var/jenkins_home/tools 下预置 20.19.5 + pnpm 9.15.3（幂等，装过即跳过）。
+//   4. 中间件复用服务器已有容器：MySQL 1Panel-mysql-VDKo、Redis 1Panel-redis-RrQu
+//      （都在 1panel-network 内）。口令在服务器侧从容器自身读取后写入 /opt/ylms/.env，
+//      既不进仓库也不打印到构建日志。
+//
+// 凭证：deploy-key-111（SSH 私钥，root@111.230.60.71）
+// =============================================================================
+pipeline {
+    agent any
+
+    parameters {
+        choice(name: 'APP_ENV', choices: ['prod', 'dev'], description: '后端运行环境（prod 关闭 debug/reload）')
+        booleanParam(name: 'INIT_SQL', defaultValue: true, description: '重建数据库并执行 sql/01_schema.sql（会 DROP 整个库）')
+        booleanParam(name: 'SEED_DATA', defaultValue: true, description: 'INIT_SQL 为真时是否灌入 sql/02_test_data.sql')
+        // .env 每次部署都由 env.template 重新渲染（SECRET_KEY 除外），
+        // 所以演示开关必须走参数，直接改服务器上的 .env 会被下次部署冲掉。
+        booleanParam(name: 'DEMO_MODE', defaultValue: true, description: '演示模式：非 GET 请求返回 400（登录等白名单接口除外）')
+    }
+
+    environment {
+        DEPLOY_HOST     = '111.230.60.71'
+        DEPLOY_USER     = 'root'
+        IMAGE           = 'ylms-app'
+        IMAGE_TAG       = 'latest'
+        // 镜像 935MB，直接 save 后 scp 太慢；gzip -1 后 209MB（实测）
+        IMAGE_TAR       = 'ylms-app.tar.gz'
+        REMOTE_DIR      = '/tmp/ylms-deploy'
+        APP_DIR         = '/opt/ylms'
+        APP_PORT        = '8680'
+        MYSQL_CONTAINER = '1Panel-mysql-VDKo'
+        REDIS_CONTAINER = '1Panel-redis-RrQu'
+        DATABASE_NAME   = 'ylms'
+        REPO_MIRROR     = 'https://ghfast.top/https://github.com/RONGX563647/home-care-elderly-system.git'
+        NODE_HOME       = '/var/jenkins_home/tools/node-v20.19.5-linux-x64/bin'
+        PNPM_BIN        = '/var/jenkins_home/tools/pnpm/bin'
+    }
+
+    options {
+        // 本机 Jenkins 未装 Timestamper 插件，timestamps() 会让流水线校验失败
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        timeout(time: 90, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo '步骤 1/8：拉取源码（镜像 clone，浅克隆）'
+                deleteDir()
+                sh '''
+                  set -eu
+                  git clone --depth 1 --single-branch --branch main "${REPO_MIRROR}" .
+                  git log --oneline -1
+                  test -f sql/01_schema.sql
+                  test -f src/FastapiAdmin/backend/main.py
+                  test -f src/FastapiAdmin/frontend/web/build/vitePluginStart.ts
+                '''
+            }
+        }
+
+        stage('Prepare Toolchain') {
+            steps {
+                echo '步骤 2/8：准备 Node 20.19+ 与 pnpm'
+                sh '''
+                  set -eu
+                  TOOLS=/var/jenkins_home/tools
+                  mkdir -p "$TOOLS"
+
+                  if [ ! -x "$TOOLS/node-v20.19.5-linux-x64/bin/node" ]; then
+                    echo "下载 Node 20.19.5（npmmirror）"
+                    curl -fsSL -m 600 \
+                      https://npmmirror.com/mirrors/node/v20.19.5/node-v20.19.5-linux-x64.tar.xz \
+                      -o "$TOOLS/node.tar.xz"
+                    tar -xf "$TOOLS/node.tar.xz" -C "$TOOLS"
+                    rm -f "$TOOLS/node.tar.xz"
+                  fi
+
+                  if [ ! -x "$TOOLS/pnpm/bin/pnpm" ]; then
+                    PATH="$TOOLS/node-v20.19.5-linux-x64/bin:$PATH" \
+                      npm i -g --prefix "$TOOLS/pnpm" pnpm@9.15.3 \
+                      --registry=https://registry.npmmirror.com
+                  fi
+
+                  export PATH="$NODE_HOME:$PNPM_BIN:$PATH"
+                  node -v
+                  pnpm -v
+                '''
+            }
+        }
+
+        stage('Build Web') {
+            steps {
+                echo '步骤 3/8：构建 Web 管理后台（base=/web）'
+                sh '''
+                  set -eu
+                  export PATH="$NODE_HOME:$PNPM_BIN:$PATH"
+                  export npm_config_registry=https://registry.npmmirror.com
+                  export HUSKY=0
+
+                  cd src/FastapiAdmin/frontend/web
+                  # vite 的 loadEnv 允许 process.env 覆盖 .env 文件同名项
+                  export VITE_BASE_URL=/web
+                  export VITE_APP_BASE_API=/api/v1
+                  export VITE_APP_TITLE=居家养老智慧服务管理系统
+                  export VITE_VERSION=1.0.0
+                  export VITE_ACCESS_MODE=mixed
+                  export VITE_API_TIMEOUT=120000
+                  export VITE_LOCK_ENCRYPT_KEY=s3cur3k3y4adpro
+                  export VITE_APP_SHOW_DEMO_LOGIN=true
+                  export VITE_APP_SHOW_SETTINGS_PANEL=false
+                  export VITE_APP_WS_ENDPOINT=
+
+                  pnpm install --frozen-lockfile --reporter=append-only
+                  # 只要产物：vue-tsc 类型检查留给本地/CI 单测，部署流水线不重复跑
+                  pnpm vite build --mode production
+
+                  test -f dist/index.html
+                  grep -q '/web/js/' dist/index.html
+                  echo "web 产物 $(du -sh dist | cut -f1)"
+                '''
+            }
+        }
+
+        stage('Build H5') {
+            steps {
+                echo '步骤 4/8：构建 H5 移动端（base=/app，同源直连 /api/v1）'
+                sh '''
+                  set -eu
+                  export PATH="$NODE_HOME:$PNPM_BIN:$PATH"
+                  export npm_config_registry=https://registry.npmmirror.com
+                  export HUSKY=0
+
+                  cd src/FastapiAdmin/frontend/app
+                  # 同源部署：API 基址留空，浏览器按 /api/v1 相对路径请求
+                  export VITE_API_BASE_URL=
+                  export VITE_APP_BASE_API=/api/v1
+                  export VITE_APP_TITLE=居家养老智慧服务
+                  export VITE_APP_PORT=5190
+                  export VITE_APP_AUTH_GUARD=kf
+                  export VITE_APP_WS_ENDPOINT=
+
+                  pnpm install --frozen-lockfile --reporter=append-only
+                  pnpm build:h5
+
+                  test -f dist/build/h5/index.html
+                  grep -q '/app/assets/' dist/build/h5/index.html
+                  echo "H5 产物 $(du -sh dist/build/h5 | cut -f1)"
+                '''
+            }
+        }
+
+        stage('Build Image') {
+            steps {
+                echo '步骤 5/8：组装上下文并构建单容器镜像（nginx + uvicorn）'
+                sh '''
+                  set -eu
+                  rm -rf build-ctx
+                  mkdir -p build-ctx/web build-ctx/app build-ctx/docker
+
+                  # 后端源码：剔除虚拟环境/日志/本地库/真实 env
+                  rsync -a \
+                    --exclude '.venv' --exclude '__pycache__' --exclude '*.py[cod]' \
+                    --exclude 'logs' --exclude '*.db' --exclude '*.db-shm' --exclude '*.db-wal' \
+                    --exclude '.pytest_cache' --exclude '.ruff_cache' \
+                    --exclude 'env/.env.dev' --exclude 'env/.env.prod' \
+                    --exclude 'env/.env.mysql' --exclude 'env/.env.sqlite' \
+                    --exclude 'static/upload' \
+                    src/FastapiAdmin/backend/ build-ctx/backend/
+
+                  cp -a src/FastapiAdmin/frontend/web/dist/.           build-ctx/web/
+                  cp -a src/FastapiAdmin/frontend/app/dist/build/h5/.  build-ctx/app/
+
+                  cp src/FastapiAdmin/deploy/single/Dockerfile      build-ctx/Dockerfile
+                  cp src/FastapiAdmin/deploy/single/nginx.conf      build-ctx/docker/nginx.conf
+                  cp src/FastapiAdmin/deploy/single/entrypoint.sh   build-ctx/docker/entrypoint.sh
+                  chmod +x build-ctx/docker/entrypoint.sh
+
+                  echo "上下文大小 $(du -sh build-ctx | cut -f1)"
+                  du -sh build-ctx/* | sort -h
+
+                  cd build-ctx
+                  docker build -t ${IMAGE}:${IMAGE_TAG} -f Dockerfile .
+                  docker image inspect ${IMAGE}:${IMAGE_TAG} --format '{{.Id}} {{.Size}}'
+                  cd ..
+                  docker save ${IMAGE}:${IMAGE_TAG} | gzip -1 > ${IMAGE_TAR}
+                  ls -lh ${IMAGE_TAR}
+                '''
+            }
+        }
+
+        stage('Transfer & Load') {
+            steps {
+                echo '步骤 6/8：传镜像/编排文件 → docker load → 生成 /opt/ylms/.env（不启动）'
+                withCredentials([sshUserPrivateKey(credentialsId: 'deploy-key-111', keyFileVariable: 'KEY')]) {
+                    sh '''
+                      set -eu
+                      SSH="ssh -i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+                      SCP="scp -i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+
+                      $SSH ${DEPLOY_USER}@${DEPLOY_HOST} "mkdir -p ${REMOTE_DIR} ${APP_DIR}"
+                      $SCP ${IMAGE_TAR} ${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_DIR}/${IMAGE_TAR}
+                      $SCP src/FastapiAdmin/deploy/single/docker-compose.yml \
+                           ${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_DIR}/docker-compose.yml
+                      $SCP src/FastapiAdmin/deploy/single/env.template \
+                           ${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_DIR}/env.template
+                      $SCP src/FastapiAdmin/deploy/single/render-env.sh \
+                           ${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_DIR}/render-env.sh
+
+                      # 口令只在服务器侧读取与渲染，不回传、不打印。
+                      # 渲染逻辑放在 render-env.sh 里而不是 heredoc 里：
+                      # Groovy 的三引号字符串会处理反斜杠转义，引号/反斜杠混排的
+                      # shell 片段在流水线里会被静默改写；这个脚本可以本地回归测试。
+                      $SSH ${DEPLOY_USER}@${DEPLOY_HOST} \
+                        "env APP_ENV='${APP_ENV}' DEMO_ENABLE='${DEMO_MODE}' \
+                             MYSQL_C='${MYSQL_CONTAINER}' REDIS_C='${REDIS_CONTAINER}' \
+                             REMOTE_DIR='${REMOTE_DIR}' APP_DIR='${APP_DIR}' TAG='${IMAGE_TAG}' \
+                             bash -s" <<'REMOTE'
+                        set -euo pipefail
+                        cd "$REMOTE_DIR"
+
+                        echo "--- 载入镜像 ---"
+                        gzip -dc "${REMOTE_DIR}/ylms-app.tar.gz" | docker load
+                        docker image inspect "ylms-app:${TAG}" --format 'image {{.Id}}'
+
+                        echo "--- 渲染 /opt/ylms/.env（口令来自服务器现有容器）---"
+                        chmod +x "${REMOTE_DIR}/render-env.sh"
+                        "${REMOTE_DIR}/render-env.sh" "${REMOTE_DIR}/env.template" "${APP_DIR}/.env"
+
+                        cp "${REMOTE_DIR}/docker-compose.yml" "${APP_DIR}/docker-compose.yml"
+REMOTE
+                    '''
+                }
+            }
+        }
+
+        stage('Init SQL') {
+            when { expression { return params.INIT_SQL } }
+            steps {
+                echo '步骤 7/8：在服务器已有 MySQL 上重建库并灌入 SQL（先停应用，避免半截连接）'
+                withCredentials([sshUserPrivateKey(credentialsId: 'deploy-key-111', keyFileVariable: 'KEY')]) {
+                    sh '''
+                      set -eu
+                      SSH="ssh -i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+                      SCP="scp -i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+
+                      $SSH ${DEPLOY_USER}@${DEPLOY_HOST} "rm -rf ${REMOTE_DIR}/sql && mkdir -p ${REMOTE_DIR}/sql"
+                      $SCP sql/01_schema.sql sql/02_test_data.sql sql/03_verify.sql \
+                           ${DEPLOY_USER}@${DEPLOY_HOST}:${REMOTE_DIR}/sql/
+
+                      $SSH ${DEPLOY_USER}@${DEPLOY_HOST} \
+                        "env MYSQL_C='${MYSQL_CONTAINER}' DB_NAME='${DATABASE_NAME}' \
+                             REMOTE_DIR='${REMOTE_DIR}' APP_DIR='${APP_DIR}' SEED='${SEED_DATA}' \
+                             bash -s" <<'REMOTE'
+                        set -euo pipefail
+                        MYSQL_PW=$(docker exec "$MYSQL_C" sh -c 'printf %s "$MYSQL_ROOT_PASSWORD"')
+                        mysql_exec() {
+                          docker exec -i -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
+                        }
+
+                        # 先停应用：DROP DATABASE 会让连接池里的连接全部失效，
+                        # 运行中的进程会刷一屏错误，也体检不过。
+                        # 注意 compose 认的是「服务名 ylms」，不是 container_name ylms-app。
+                        echo "--- 停止应用 ---"
+                        cd "$APP_DIR"
+                        if docker inspect ylms-app >/dev/null 2>&1; then
+                          docker compose stop ylms
+                          docker compose rm -f ylms
+                        fi
+
+                        echo "--- 重建库 ${DB_NAME}（业务表会被 DROP）---"
+                        mysql_exec -e "DROP DATABASE IF EXISTS ${DB_NAME};
+                                       CREATE DATABASE ${DB_NAME} DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
+
+                        echo "--- 01_schema.sql ---"
+                        mysql_exec "${DB_NAME}" < "${REMOTE_DIR}/sql/01_schema.sql"
+
+                        if [ "${SEED}" = "true" ]; then
+                          echo "--- 02_test_data.sql ---"
+                          mysql_exec "${DB_NAME}" < "${REMOTE_DIR}/sql/02_test_data.sql"
+                        fi
+
+                        echo "--- 表数量（01_schema.sql 应为 21 张业务表）---"
+                        mysql_exec -N -e \
+                          "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}';"
+
+                        echo "--- 一致性校验 03_verify.sql（期望所有 V 项 returned_rows=0）---"
+                        mysql_exec "${DB_NAME}" < "${REMOTE_DIR}/sql/03_verify.sql" \
+                          > "${REMOTE_DIR}/verify.out" 2>&1 || true
+                        cat "${REMOTE_DIR}/verify.out"
+
+                        # 输出是 tab 分隔的「V01 描述<TAB>行数」，只统计行数非 0 的项
+                        BAD=$(awk -F'\t' '$1 ~ /^V[0-9][0-9] / && $2 + 0 > 0 {print}' \
+                                "${REMOTE_DIR}/verify.out" | wc -l)
+                        echo "校验失败项 ${BAD}"
+                        [ "$BAD" -eq 0 ] || { echo "一致性校验未通过"; exit 1; }
+                        rm -f "${REMOTE_DIR}"/sql/*.sql
+                        echo "SQL 初始化完成（框架表 sys_* / agno_* 由下一步启动的应用补建）"
+REMOTE
+                    '''
+                }
+            }
+        }
+
+        stage('Start & Verify') {
+            steps {
+                echo '步骤 8/8：compose up → 等 HEALTHY → 接口自检'
+                withCredentials([sshUserPrivateKey(credentialsId: 'deploy-key-111', keyFileVariable: 'KEY')]) {
+                    sh '''
+                      set -eu
+                      SSH="ssh -i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+
+                      $SSH ${DEPLOY_USER}@${DEPLOY_HOST} \
+                        "env MYSQL_C='${MYSQL_CONTAINER}' DB_NAME='${DATABASE_NAME}' \
+                             APP_DIR='${APP_DIR}' APP_PORT='${APP_PORT}' TAG='${IMAGE_TAG}' \
+                             INIT_SQL='${INIT_SQL}' bash -s" <<'REMOTE'
+                        set -euo pipefail
+                        MYSQL_PW=$(docker exec "$MYSQL_C" sh -c 'printf %s "$MYSQL_ROOT_PASSWORD"')
+                        mysql_exec() {
+                          docker exec -i -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
+                        }
+
+                        # INIT_SQL=false 且是首次部署时库可能不存在，先建空库；
+                        # 表结构与种子数据由应用启动流程（create_tables + backend/sql/*.json）负责
+                        if [ "${INIT_SQL}" != "true" ]; then
+                          mysql_exec -e "CREATE DATABASE IF NOT EXISTS ${DB_NAME} \
+                                         DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
+                        fi
+
+                        echo "--- docker compose up -d --force-recreate ---"
+                        cd "$APP_DIR"
+                        # compose 的变量插值优先取 shell 环境；这里显式传端口与 tag，
+                        # 避免 .env 里没有 APP_PORT 时永远落到默认 8680。
+                        BUILD_TAG="${TAG}" APP_PORT="${APP_PORT}" \
+                          docker compose up -d --force-recreate
+
+                        echo "--- 等待 HEALTHY（最多 240s）---"
+                        STATE=unknown
+                        for i in $(seq 1 48); do
+                          STATE=$(docker inspect ylms-app --format '{{.State.Health.Status}}' 2>/dev/null || echo unknown)
+                          [ "$STATE" = "healthy" ] && { echo "healthy after $((i*5))s"; break; }
+                          if [ "$STATE" = "unhealthy" ]; then break; fi
+                          sleep 5
+                        done
+                        if [ "$STATE" != "healthy" ]; then
+                          echo "容器状态 ${STATE}，最近日志："
+                          docker logs --tail 150 ylms-app || true
+                          exit 1
+                        fi
+
+                        echo "--- 接口自检 ---"
+                        curl -fsS -m 15 "http://127.0.0.1:${APP_PORT}/healthz"; echo
+                        curl -fsS -m 15 -o /dev/null -w "web  %{http_code}\n" "http://127.0.0.1:${APP_PORT}/web/"
+                        curl -fsS -m 15 -o /dev/null -w "h5   %{http_code}\n" "http://127.0.0.1:${APP_PORT}/app/"
+                        curl -fsS -m 15 -o /dev/null -w "api  %{http_code}\n" \
+                          "http://127.0.0.1:${APP_PORT}/api/v1/system/param/info"
+
+                        echo "--- 库内数据核对 ---"
+                        echo -n "t_elder        "; mysql_exec -N -e "SELECT COUNT(*) FROM ${DB_NAME}.t_elder;" || true
+                        echo -n "t_order        "; mysql_exec -N -e "SELECT COUNT(*) FROM ${DB_NAME}.t_order;" || true
+                        echo -n "sys_menu       "; mysql_exec -N -e "SELECT COUNT(*) FROM ${DB_NAME}.sys_menu;" || true
+                        echo -n "sys_user       "; mysql_exec -N -e "SELECT COUNT(*) FROM ${DB_NAME}.sys_user;" || true
+REMOTE
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "部署成功：http://${DEPLOY_HOST}:${APP_PORT}/web/（Web）、/app/（H5）、/api/v1（API）"
+        }
+        failure {
+            echo '部署失败：先看本 job 控制台；服务器侧 docker logs --tail 200 ylms-app'
+        }
+        always {
+            // 单引号：交给 shell 展开 environment 里的 IMAGE_TAR。
+            // `|| true` 必须写在字符串里面（外面写会被当成 Groovy 运算符）。
+            sh 'rm -f "${IMAGE_TAR}"; rm -rf build-ctx || true'
+        }
+    }
+}
