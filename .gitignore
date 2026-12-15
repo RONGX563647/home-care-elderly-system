@@ -1,0 +1,46 @@
+# ===== 文档备份与临时文件 =====
+*.docx.bak
+*.docx.bak2
+*.bak
+*.bak2
+~$*
+_trash_backup/
+_work/
+
+# ===== 上游仓库历史备份（如需恢复：mv 回 src/FastapiAdmin/.git）=====
+.git_fastapiadmin_upstream/
+
+# ===== 系统与编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== Node =====
+node_modules/
+dist/
+build/
+.pnpm-store/
+*.log
+
+# ===== 本地配置与密钥 =====
+.env
+.env.local
+*.local
+*.pem
+*.key
