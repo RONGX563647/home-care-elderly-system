@@ -1,0 +1,55 @@
+// 图 3  金额勾稽与结算链路（单位：分）
+// 渲染： dot -Tpng -Gdpi=130 money-flow.dot -o ../images/money-flow.png
+digraph MoneyFlow {
+    graph [
+        rankdir=LR, splines=spline, nodesep=0.42, ranksep=0.85,
+        fontname="Microsoft YaHei", fontsize=12, bgcolor="white", pad=0.2
+    ];
+    node [
+        shape=box, style="rounded,filled", fontname="Microsoft YaHei", fontsize=10,
+        margin="0.20,0.10", color="#a8590f", fillcolor="#f7e6d2", penwidth=1.2
+    ];
+    edge [
+        fontname="Microsoft YaHei", fontsize=9, color="#5a4a38",
+        arrowsize=0.7, penwidth=1.2
+    ];
+
+    rule [label=<<B>计费规则 t_price_rule</B><BR/><FONT POINT-SIZE="9">price · subsidy_ratio</FONT><BR/><FONT POINT-SIZE="9">UK(rule_version, item_id, subsidy_type)</FONT>>];
+    item [label=<<B>服务项目 t_service_item</B><BR/><FONT POINT-SIZE="9">unit · duration · price · subsidy_ratio</FONT>>, fillcolor="#efe0cc"];
+    elder [label=<<B>老人档案 t_elder</B><BR/><FONT POINT-SIZE="9">subsidy_type · ability_level</FONT>>, fillcolor="#dce9f7", color="#1f5f9e"];
+
+    order [label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1" CELLPADDING="4">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>服务工单 t_order</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">amount = subsidy_amount + self_amount</TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">CHECK ck_order_amount 在库层强制</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">rule_version 记录所用规则，可回溯复算</FONT></TD></TR>
+        </TABLE>>, fillcolor="white"];
+
+    bill [label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="1" CELLPADDING="4">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>账单 t_bill</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">total_amt = subsidy_amt + self_amt</TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">UK order_id（一单一账）</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">CHECK ck_bill_amt</FONT></TD></TR>
+        </TABLE>>, fillcolor="white"];
+
+    pay [label=<<B>支付流水 t_payment</B><BR/><FONT POINT-SIZE="9">pay_amt · pay_channel · trade_no</FONT><BR/><FONT POINT-SIZE="9">pay_amt ≤ bill.self_amt（V04）</FONT>>];
+    subsidy [label=<<B>补贴台账 t_subsidy</B><BR/><FONT POINT-SIZE="9">subsidy_type · subsidy_month</FONT><BR/><FONT POINT-SIZE="9">amount = order.subsidy_amount（V05）</FONT>>];
+
+    rule -> order [label="计价"];
+    item -> order [label="定项"];
+    elder -> order [label="定补贴类型"];
+    order -> bill [label="1:1\n金额原样下传"];
+    bill -> pay [label="1:N\n自费部分"];
+    order -> subsidy [label="1:N\n补贴部分"];
+
+    note [shape=plaintext, fontsize=10, label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+        <TR><TD ALIGN="LEFT"><B>为什么金额全程存整数「分」</B></TD></TR>
+        <TR><TD ALIGN="LEFT">· 一笔 18.00 元的工单按 60% 补贴 → 1080 / 720，两次整数加法即可校验</TD></TR>
+        <TR><TD ALIGN="LEFT">· 若用 FLOAT，18.00 × 0.6 得到 10.800000000000001；若用 DECIMAL 则每步乘法都要显式定舍入</TD></TR>
+        <TR><TD ALIGN="LEFT">· 系列「对账不平」的根因多数是浮点尾差，而非业务错误</TD></TR>
+        <TR><TD ALIGN="LEFT">· 展示层统一 /100 还原，四舍五入只在展示发生，不回流数据库</TD></TR>
+        </TABLE>>];
+}

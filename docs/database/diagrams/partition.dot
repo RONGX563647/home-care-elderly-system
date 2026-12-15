@@ -1,0 +1,68 @@
+// 图 4  分区策略与访问路径
+// 渲染： dot -Tpng -Gdpi=130 partition.dot -o ../images/partition.png
+digraph Partition {
+    graph [
+        rankdir=TB, splines=spline, nodesep=0.30, ranksep=0.55,
+        fontname="Microsoft YaHei", fontsize=12, bgcolor="white", pad=0.2,
+        newrank=true
+    ];
+    node [
+        shape=box, style="rounded,filled", fontname="Microsoft YaHei", fontsize=10,
+        margin="0.16,0.08", color="#2e7d52", fillcolor="#eaf4ef", penwidth=1.1
+    ];
+    edge [
+        fontname="Microsoft YaHei", fontsize=9, color="#4a5a6a",
+        arrowsize=0.65, penwidth=1.1
+    ];
+
+    q [label=<<B>高频查询</B><BR/><FONT POINT-SIZE="9">按工单回放时间线</FONT><BR/><FONT POINT-SIZE="9" FACE="Consolas">WHERE order_id = ? AND event_time BETWEEN ?</FONT>>,
+       fillcolor="#1f5f9e", fontcolor="white", color="#1f5f9e"];
+
+    router [label=<<B>MySQL 分区裁剪</B><BR/><FONT POINT-SIZE="9">RANGE COLUMNS(event_time)</FONT><BR/><FONT POINT-SIZE="9">只打开命中的分区，其余不 IO</FONT>>,
+            fillcolor="#fdf3d8", color="#a8590f", fontcolor="#7a4008"];
+
+    subgraph cluster_parts {
+        label=<<B>t_order_log · 按月分区</B>>;
+        fontsize=11; fontcolor="#2e7d52"; color="#2e7d52"; style="rounded,dashed";
+        p1 [label=<<B>p202511</B><BR/><FONT POINT-SIZE="9">&lt; 2025-12-01</FONT>>];
+        p2 [label=<<B>p202512</B><BR/><FONT POINT-SIZE="9">&lt; 2026-01-01</FONT>>];
+        p3 [label=<<B>p202601</B><BR/><FONT POINT-SIZE="9">&lt; 2026-02-01</FONT>>, fillcolor="#2e7d52", fontcolor="white"];
+        p4 [label=<<B>p202602</B><BR/><FONT POINT-SIZE="9">&lt; 2026-03-01</FONT>>];
+        p5 [label=<<B>p202603</B><BR/><FONT POINT-SIZE="9">&lt; 2026-04-01</FONT>>];
+        p6 [label=<<B>p202604</B><BR/><FONT POINT-SIZE="9">&lt; 2026-05-01</FONT>>];
+        pmax [label=<<B>pmax</B><BR/><FONT POINT-SIZE="9">MAXVALUE 兜底</FONT>>, fillcolor="#f6e3e4", color="#b0323a"];
+    }
+
+    idx [label=<<B>本地索引</B><BR/><FONT POINT-SIZE="9">idx_orderlog_order_time</FONT><BR/><FONT POINT-SIZE="9">(order_id, event_time)</FONT><BR/><FONT POINT-SIZE="9">每个分区各建一份</FONT>>,
+         fillcolor="#f7e6d2", color="#a8590f"];
+
+    explain [shape=plaintext, fontsize=9.5, label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#c9d3dd">
+        <TR><TD BGCOLOR="#eef2f6" ALIGN="LEFT"><B>EXPLAIN 实测（2026-01 查询）</B></TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT FACE="Consolas" COLOR="#2e7d52">partitions = p202601</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">7 个分区只打开 1 个，扫描量降到 1/7</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9">由 test_data_integrity_mysql.py 在真库回归</FONT></TD></TR>
+        </TABLE>>];
+
+    q -> router;
+    router -> p3 [label="命中"];
+    router -> p1 [style=dashed, color="#b8c4d0"];
+    router -> p2 [style=dashed, color="#b8c4d0"];
+    router -> p4 [style=dashed, color="#b8c4d0"];
+    router -> p5 [style=dashed, color="#b8c4d0"];
+    router -> p6 [style=dashed, color="#b8c4d0"];
+    router -> pmax [style=dashed, color="#b8c4d0"];
+    p3 -> idx [label="分区内 B+Tree"];
+    idx -> explain;
+
+    rule [shape=plaintext, fontsize=9.5, label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">
+        <TR><TD ALIGN="LEFT"><B>三条硬约束（MySQL 8.0 规则，踩过就知道）</B></TD></TR>
+        <TR><TD ALIGN="LEFT">1. 分区列的每一列都必须进主键，所以 PK 写成 (id, event_time)</TD></TR>
+        <TR><TD ALIGN="LEFT">   若只写 PK(id)，建表直接报 ER_UNIQUE_KEY_NEED_ALL_FIELDS_IN_PART_FUNC</TD></TR>
+        <TR><TD ALIGN="LEFT">2. 唯一索引同理，必须包含分区列 —— 因此业务码唯一键不能跨分区</TD></TR>
+        <TR><TD ALIGN="LEFT">3. 必须有 MAXVALUE 兜底分区，否则时间越界时插入直接失败</TD></TR>
+        <TR><TD ALIGN="LEFT">　 有 pmax 时不能直接 ADD PARTITION，须 REORGANIZE 把它拆成新月份 + 新 pmax</TD></TR>
+        </TABLE>>];
+    { rank=same; explain; rule; }
+}

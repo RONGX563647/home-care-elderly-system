@@ -1,0 +1,52 @@
+// 图 5  工单状态机（0 待派 / 1 已派 / 2 已接 / 3 服务中 / 4 完成 / 5 已结算 / 9 取消）
+// 渲染： dot -Tpng -Gdpi=130 order-state.dot -o ../images/order-state.png
+digraph OrderState {
+    graph [
+        rankdir=LR, splines=spline, nodesep=0.45, ranksep=0.75,
+        fontname="Microsoft YaHei", fontsize=12, bgcolor="white", pad=0.2
+    ];
+    node [
+        shape=box, style="rounded,filled", fontname="Microsoft YaHei", fontsize=11,
+        margin="0.22,0.12", color="#2e7d52", fillcolor="#eaf4ef", penwidth=1.3
+    ];
+    edge [
+        fontname="Microsoft YaHei", fontsize=9, color="#4a5a6a",
+        arrowsize=0.7, penwidth=1.2
+    ];
+
+    start [shape=circle, label="", fillcolor="#333333", color="#333333", width=0.22, height=0.22];
+    s0 [label=<<B>0 待派</B><BR/><FONT POINT-SIZE="9">已受理，等待派单</FONT>>];
+    s1 [label=<<B>1 已派</B><BR/><FONT POINT-SIZE="9">已指派服务商/护理员</FONT>>];
+    s2 [label=<<B>2 已接</B><BR/><FONT POINT-SIZE="9">护理员确认接单</FONT>>];
+    s3 [label=<<B>3 服务中</B><BR/><FONT POINT-SIZE="9">已签到（event_type=4）</FONT>>, fillcolor="#2e7d52", fontcolor="white"];
+    s4 [label=<<B>4 完成</B><BR/><FONT POINT-SIZE="9">已签退（event_type=5）</FONT>>, fillcolor="#2e7d52", fontcolor="white"];
+    s5 [label=<<B>5 已结算</B><BR/><FONT POINT-SIZE="9">账单 pay_status=1</FONT>>, fillcolor="#a8590f", fontcolor="white", color="#a8590f"];
+    s9 [label=<<B>9 取消</B><BR/><FONT POINT-SIZE="9">须填 cancel_reason</FONT>>, fillcolor="#f6e3e4", color="#b0323a"];
+    end [shape=doublecircle, label="", fillcolor="#333333", color="#333333", width=0.2, height=0.2];
+
+    start -> s0 [label="create\nsource=1..4"];
+    s0 -> s1 [label="派单\nUPDATE status=1"];
+    s1 -> s2 [label="护理员接单"];
+    s2 -> s3 [label="签到\nt_order_log.event_type=4"];
+    s3 -> s4 [label="签退\nt_order_log.event_type=5"];
+    s4 -> s5 [label="生成账单 + 支付\nt_bill.pay_status=1"];
+    s5 -> end;
+
+    s0 -> s9 [label="撤单", style=dashed, color="#b0323a", fontcolor="#b0323a"];
+    s1 -> s9 [label="拒单/撤单", style=dashed, color="#b0323a", fontcolor="#b0323a"];
+    s2 -> s9 [label="爽约", style=dashed, color="#b0323a", fontcolor="#b0323a"];
+    s3 -> s9 [label="异常中断", style=dashed, color="#b0323a", fontcolor="#b0323a"];
+
+    note [shape=plaintext, fontsize=10, label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="3">
+        <TR><TD ALIGN="LEFT"><B>状态与数据的一致性约束</B></TD></TR>
+        <TR><TD ALIGN="LEFT">· 库层 <FONT FACE="Consolas">ck_order_status</FONT> CHECK 只允许 0/1/2/3/4/5/9</TD></TR>
+        <TR><TD ALIGN="LEFT">· 状态 ≥ 1 时 provider_id / caregiver_id 必须非空（V13）</TD></TR>
+        <TR><TD ALIGN="LEFT">· 状态 ∈ {3,4,5} 必须有 event_type=4 的签到轨迹（V11）</TD></TR>
+        <TR><TD ALIGN="LEFT">· 状态 ∈ {4,5} 必须有 event_type=5 的签退轨迹（V12）</TD></TR>
+        <TR><TD ALIGN="LEFT">· 状态 = 5 ⇔ 存在 t_bill 且 pay_status=1（V07 / V10）</TD></TR>
+        <TR><TD ALIGN="LEFT">· 状态 ∉ {4,5} 时不得存在账单（V08）</TD></TR>
+        </TABLE>>];
+
+    { rank=same; s9; note; }
+}

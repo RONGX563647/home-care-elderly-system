@@ -1,0 +1,86 @@
+// 图 1  业务域划分与表归属
+// 渲染： dot -Tpng -Gdpi=130 domain-clusters.dot -o ../images/domain-clusters.png
+digraph Domains {
+    graph [
+        rankdir=TB, splines=spline, nodesep=0.32, ranksep=0.75, newrank=true,
+        fontname="Microsoft YaHei", fontsize=12, bgcolor="white", pad=0.25
+    ];
+    node [shape=box, style="rounded,filled", fontname="Microsoft YaHei", fontsize=10, margin="0.16,0.08"];
+    edge [fontname="Microsoft YaHei", fontsize=9, color="#6b7c8f", penwidth=1.1, arrowsize=0.65];
+
+    subgraph cluster_elder {
+        label=<<B>老人域 E01—E06</B><BR/><FONT POINT-SIZE="9">对象：人、住址、健康与终端</FONT>>;
+        fontsize=13; fontcolor="#1f5f9e"; color="#1f5f9e"; style="rounded,dashed"; penwidth=1.4;
+        e_community [label="社区网格\nt_community\n54 行", fillcolor="#dce9f7", color="#1f5f9e"];
+        e_elder     [label="老人档案\nt_elder\n160 行", fillcolor="#1f5f9e", fontcolor="white", color="#1f5f9e"];
+        e_family    [label="家属监护人\nt_family\n214 行", fillcolor="#dce9f7", color="#1f5f9e"];
+        e_address   [label="住址网格\nt_address\n160 行", fillcolor="#dce9f7", color="#1f5f9e"];
+        e_assess    [label="能力评估\nt_assessment\n140 行", fillcolor="#dce9f7", color="#1f5f9e"];
+        e_device    [label="智能设备\nt_device\n120 行", fillcolor="#dce9f7", color="#1f5f9e"];
+        e_devevt    [label="设备事件\nt_device_event\n150 行 · 月分区", fillcolor="#dce9f7", color="#1f5f9e"];
+        e_alert     [label="预警记录\nt_alert\n90 行", fillcolor="#dce9f7", color="#1f5f9e"];
+        { rank=same; e_community; e_elder; e_family; e_address; }
+        { rank=same; e_assess; e_device; e_devevt; e_alert; }
+        e_community -> e_assess [style=invis];
+        e_elder -> e_device [style=invis];
+        e_family -> e_devevt [style=invis];
+        e_address -> e_alert [style=invis];
+    }
+
+    subgraph cluster_service {
+        label=<<B>服务域 E07—E10</B><BR/><FONT POINT-SIZE="9">对象：服务如何被订购与交付</FONT>>;
+        fontsize=13; fontcolor="#2e7d52"; color="#2e7d52"; style="rounded,dashed"; penwidth=1.4;
+        s_item    [label="服务项目\nt_service_item\n12 行", fillcolor="#d9ede3", color="#2e7d52"];
+        s_rule    [label="计费规则\nt_price_rule\n72 行", fillcolor="#d9ede3", color="#2e7d52"];
+        s_order   [label="服务工单\nt_order\n220 行", fillcolor="#2e7d52", fontcolor="white", color="#2e7d52"];
+        s_log     [label="工单轨迹\nt_order_log\n1116 行 · 月分区", fillcolor="#d9ede3", color="#2e7d52"];
+        s_compl   [label="投诉处理\nt_complaint\n60 行", fillcolor="#d9ede3", color="#2e7d52"];
+        s_visit   [label="回访记录\nt_visit\n100 行", fillcolor="#d9ede3", color="#2e7d52"];
+        { rank=same; s_item; s_rule; }
+        { rank=same; s_log; s_compl; s_visit; }
+        s_item -> s_order [style=invis];
+        s_rule -> s_order [style=invis];
+    }
+
+    subgraph cluster_fund {
+        label=<<B>供给与资金域 E11—E15</B><BR/><FONT POINT-SIZE="9">对象：谁提供服务、钱怎么结算</FONT>>;
+        fontsize=13; fontcolor="#a8590f"; color="#a8590f"; style="rounded,dashed"; penwidth=1.4;
+        f_provider [label="服务商\nt_provider\n24 行", fillcolor="#f7e6d2", color="#a8590f"];
+        f_care     [label="护理员\nt_caregiver\n90 行", fillcolor="#f7e6d2", color="#a8590f"];
+        f_bill     [label="账单\nt_bill\n154 行", fillcolor="#a8590f", fontcolor="white", color="#a8590f"];
+        f_pay      [label="支付流水\nt_payment\n110 行", fillcolor="#f7e6d2", color="#a8590f"];
+        f_subsidy  [label="补贴台账\nt_subsidy\n154 行", fillcolor="#f7e6d2", color="#a8590f"];
+        f_credit   [label="信用记录\nt_credit\n48 行", fillcolor="#f7e6d2", color="#a8590f"];
+        f_super    [label="监管检查\nt_supervision\n40 行", fillcolor="#f7e6d2", color="#a8590f"];
+        { rank=same; f_care; f_credit; f_super; }
+        { rank=same; f_bill; f_subsidy; }
+        f_care -> f_bill [style=invis];
+        f_credit -> f_subsidy [style=invis];
+    }
+
+    // 域内联系（实线）
+    e_community -> e_address [label="community_id", style=dashed, color="#8fa3b8"];
+    s_item -> s_rule [label="item_id", style=dashed, color="#8fa3b8"];
+    f_bill -> f_pay [label="bill_id", style=dashed, color="#8fa3b8"];
+    f_provider -> f_care [label="provider_id", style=dashed, color="#8fa3b8"];
+    f_provider -> f_credit [label="provider_id", style=dashed, color="#8fa3b8"];
+    f_provider -> f_super [label="provider_id", style=dashed, color="#8fa3b8"];
+    s_order -> s_log [label="order_id", style=dashed, color="#8fa3b8"];
+    s_order -> s_compl [label="order_id", style=dashed, color="#8fa3b8"];
+    s_order -> s_visit [label="order_id", style=dashed, color="#8fa3b8"];
+
+    // 跨域（点线）
+    e_elder  -> s_order   [label="elder_id", style=dotted, color="#b0323a", penwidth=1.6];
+    s_order  -> f_bill    [label="order_id\n（一单一账）", tailport="e", headport="n", style=dotted, color="#b0323a", penwidth=1.6];
+    s_order  -> f_subsidy [label="order_id", tailport="se", headport="w", style=dotted, color="#b0323a", penwidth=1.6];
+
+    legend [shape=plaintext, fontsize=10, label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2">
+        <TR><TD ALIGN="LEFT"><B>统计</B></TD></TR>
+        <TR><TD ALIGN="LEFT">物理表 21 张</TD></TR>
+        <TR><TD ALIGN="LEFT">测试数据 3288 行</TD></TR>
+        <TR><TD ALIGN="LEFT">外键 21 个 · 唯一键 19 个</TD></TR>
+        <TR><TD ALIGN="LEFT">命名 CHECK 约束 17 个 · 普通索引 75 个</TD></TR>
+        <TR><TD ALIGN="LEFT">分区表 2 张（月分区）</TD></TR>
+        </TABLE>>];
+}

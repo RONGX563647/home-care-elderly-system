@@ -1,0 +1,224 @@
+// 图 2  逻辑实体关系图（21 张物理表 + 实体联系）
+// 渲染： dot -Tpng -Gdpi=150 er-overview.dot -o ../images/er-overview.png
+digraph ER {
+    graph [
+        rankdir=LR, splines=true, nodesep=0.45, ranksep=1.15,
+        fontname="Microsoft YaHei", fontsize=13, bgcolor="white",
+        pad=0.3, compound=true
+    ];
+    node [
+        shape=plaintext, fontname="Microsoft YaHei", fontsize=11, margin=0
+    ];
+    edge [
+        fontname="Microsoft YaHei", fontsize=9, color="#5a6b7d",
+        arrowsize=0.7, penwidth=1.1
+    ];
+
+    // ── 老人域（蓝） ──────────────────────────────────────────────
+    node [color="#1f5f9e"];
+    community [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>社区网格 t_community</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK community_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">community_name, street_code</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">grid_code, elder_count</FONT></TD></TR>
+        </TABLE>>];
+
+    elder [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>老人档案 t_elder</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK elder_id · UK id_card</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">name, gender, birth_date</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">ability_level, subsidy_type</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">living_arrange, main_supporter</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK community_id</FONT></TD></TR>
+        </TABLE>>];
+
+    family [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>家属监护人 t_family</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · FK elder_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">name, relation, phone</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">is_guardian, is_emergency</FONT></TD></TR>
+        </TABLE>>];
+
+    address [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>住址网格 t_address</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK address_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">UK elder_id（1:1）</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">building, unit_no, room_no</FONT></TD></TR>
+        </TABLE>>];
+
+    assessment [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>能力评估 t_assessment</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK assess_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">adl_score, iadl_score, level</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">assess_date, next_date</FONT></TD></TR>
+        </TABLE>>];
+
+    device [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>智能设备 t_device</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK device_id · UK device_sn</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">device_type, online_status</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">battery, last_online</FONT></TD></TR>
+        </TABLE>>];
+
+    deviceevt [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>设备事件 t_device_event</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK (id, event_time) · 月分区</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK device_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">event_type, payload(JSON)</FONT></TD></TR>
+        </TABLE>>];
+
+    alert [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#1f5f9e">
+        <TR><TD BGCOLOR="#1f5f9e"><FONT COLOR="white"><B>预警记录 t_alert</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK alert_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK elder_id · FK device_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">alert_type, alert_level</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">trigger_time, resp_time</FONT></TD></TR>
+        </TABLE>>];
+
+    // ── 服务域（绿） ──────────────────────────────────────────────
+    node [color="#2e7d52"];
+    order [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2e7d52">
+        <TR><TD BGCOLOR="#2e7d52"><FONT COLOR="white"><B>服务工单 t_order</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK order_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK elder_id, item_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK provider_id, caregiver_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">status, amount = subsidy + self</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">plan_time, start_time, end_time</FONT></TD></TR>
+        </TABLE>>];
+
+    order_log [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2e7d52">
+        <TR><TD BGCOLOR="#2e7d52"><FONT COLOR="white"><B>工单轨迹 t_order_log</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK (id, event_time) · 月分区</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK order_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">event_type, from/to_status</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">lng, lat, photo_url</FONT></TD></TR>
+        </TABLE>>];
+
+    service_item [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2e7d52">
+        <TR><TD BGCOLOR="#2e7d52"><FONT COLOR="white"><B>服务项目 t_service_item</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK item_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">category, unit, duration</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">price(分), subsidy_ratio</FONT></TD></TR>
+        </TABLE>>];
+
+    price_rule [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2e7d52">
+        <TR><TD BGCOLOR="#2e7d52"><FONT COLOR="white"><B>计费规则 t_price_rule</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">UK(rule_version, item_id, subsidy_type)</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">price, subsidy_ratio</FONT></TD></TR>
+        </TABLE>>];
+
+    complaint [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2e7d52">
+        <TR><TD BGCOLOR="#2e7d52"><FONT COLOR="white"><B>投诉处理 t_complaint</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK complaint_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK order_id, elder_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">complaint_type, channel, status</FONT></TD></TR>
+        </TABLE>>];
+
+    visit [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#2e7d52">
+        <TR><TD BGCOLOR="#2e7d52"><FONT COLOR="white"><B>回访记录 t_visit</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · FK order_id, elder_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">visit_type, visit_time</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">satisfaction, visit_result</FONT></TD></TR>
+        </TABLE>>];
+
+    // ── 供给与资金域（橙） ────────────────────────────────────────
+    node [color="#a8590f"];
+    provider [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>服务商 t_provider</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK provider_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">UK license_no</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">rating(0—5), credit_score(0—100)</FONT></TD></TR>
+        </TABLE>>];
+
+    caregiver [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>护理员 t_caregiver</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK caregiver_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">FK provider_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">cert_level, skill_tags</FONT></TD></TR>
+        </TABLE>>];
+
+    bill [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>账单 t_bill</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · UK bill_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">UK order_id（1:1）</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">total = subsidy + self（分）</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">pay_status, settle_date</FONT></TD></TR>
+        </TABLE>>];
+
+    payment [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>支付流水 t_payment</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · FK bill_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">pay_channel, pay_amt(分)</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">trade_no, status</FONT></TD></TR>
+        </TABLE>>];
+
+    subsidy [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>补贴台账 t_subsidy</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · FK elder_id, order_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">subsidy_type, subsidy_month</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">amount(分), audit_status</FONT></TD></TR>
+        </TABLE>>];
+
+    credit [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>信用记录 t_credit</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · FK provider_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">UK(provider_id, quarter)</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">score, on_time_rate, rank_no</FONT></TD></TR>
+        </TABLE>>];
+
+    supervision [label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" COLOR="#a8590f">
+        <TR><TD BGCOLOR="#a8590f"><FONT COLOR="white"><B>监管检查 t_supervision</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">PK id · FK provider_id</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">check_type, check_date, result</FONT></TD></TR>
+        <TR><TD ALIGN="LEFT" BALIGN="LEFT"><FONT POINT-SIZE="10">issue_desc, rectify_date</FONT></TD></TR>
+        </TABLE>>];
+
+    // ── 联系 ──────────────────────────────────────────────────────
+    community -> elder [label="1   N"];
+    elder -> family [label="1   N"];
+    elder -> address [label="1   1"];
+    elder -> assessment [label="1   N"];
+    elder -> device [label="1   N"];
+    elder -> alert [label="1   N"];
+    device -> alert [label="1   N"];
+    device -> deviceevt [label="1   N"];
+
+    elder -> order [label="1   N"];
+    service_item -> order [label="1   N"];
+    service_item -> price_rule [label="1   N"];
+    provider -> order [label="1   N"];
+    caregiver -> order [label="1   N"];
+    order -> order_log [label="1   N"];
+    order -> bill [label="1   1"];
+    order -> complaint [label="1   N"];
+    order -> visit [label="1   N"];
+
+    provider -> caregiver [label="1   N"];
+    provider -> credit [label="1   N"];
+    provider -> supervision [label="1   N"];
+    bill -> payment [label="1   N"];
+    elder -> subsidy [label="1   N"];
+    order -> subsidy [label="1   N"];
+}

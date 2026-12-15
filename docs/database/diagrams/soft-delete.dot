@@ -1,0 +1,54 @@
+// 图 6  软删除与审计列的读写路径
+// 渲染： dot -Tpng -Gdpi=130 soft-delete.dot -o ../images/soft-delete.png
+digraph SoftDelete {
+    graph [
+        rankdir=TB, splines=spline, nodesep=0.34, ranksep=0.62, newrank=true,
+        fontname="Microsoft YaHei", fontsize=12, bgcolor="white", pad=0.2
+    ];
+    node [
+        shape=box, style="rounded,filled", fontname="Microsoft YaHei", fontsize=10,
+        margin="0.18,0.10", color="#5a6b7d", fillcolor="#eef2f6", penwidth=1.1
+    ];
+    edge [
+        fontname="Microsoft YaHei", fontsize=9, color="#4a5a6a",
+        arrowsize=0.65, penwidth=1.1
+    ];
+
+    subgraph cluster_write {
+        label=<<B>写路径</B>>; fontsize=11; fontcolor="#2e7d52"; color="#2e7d52"; style="rounded,dashed";
+        create [label=<<B>create()</B><BR/><FONT POINT-SIZE="9">is_deleted = 0</FONT><BR/><FONT POINT-SIZE="9">created_time = updated_time = NOW(3)</FONT>>];
+        update [label=<<B>update()</B><BR/><FONT POINT-SIZE="9">updated_time = NOW(3)</FONT><BR/><FONT POINT-SIZE="9">只写 exclude_unset 里的键</FONT>>];
+        delete [label=<<B>delete(ids)</B><BR/><FONT POINT-SIZE="9">物理行保留</FONT><BR/><FONT POINT-SIZE="9">is_deleted = 1</FONT><BR/><FONT POINT-SIZE="9">deleted_time = NOW(3)</FONT>>,
+                fillcolor="#f6e3e4", color="#b0323a"];
+        restore [label=<<B>restore(ids)</B><BR/><FONT POINT-SIZE="9">is_deleted = 0</FONT><BR/><FONT POINT-SIZE="9">deleted_time = NULL</FONT>>,
+                 fillcolor="#eaf4ef", color="#2e7d52"];
+    }
+
+    subgraph cluster_read {
+        label=<<B>读路径</B>>; fontsize=11; fontcolor="#1f5f9e"; color="#1f5f9e"; style="rounded,dashed";
+        filter [label=<<B>统一过滤</B><BR/><FONT POINT-SIZE="9">WHERE is_deleted = 0</FONT><BR/><FONT POINT-SIZE="9">get / get_list / page / count</FONT>>,
+                fillcolor="#dce9f7", color="#1f5f9e"];
+        unique [label=<<B>唯一性检查</B><BR/><FONT POINT-SIZE="9">exists_code() 也过滤软删除</FONT><BR/><FONT POINT-SIZE="9">否则删掉的行会挡住新行</FONT>>,
+                fillcolor="#dce9f7", color="#1f5f9e"];
+    }
+
+    ids [label=<<B>主键 id</B><BR/><FONT POINT-SIZE="9">BIGINT 自增，内部唯一</FONT>>, fillcolor="#ffffff", style="rounded,dashed"];
+
+    create -> update [label="改字段"];
+    update -> delete [label="回收站"];
+    delete -> restore [label="误删恢复"];
+    ids -> create [style=dotted, label="回填"];
+    filter -> unique [label="共享条件构造"];
+
+    code [shape=plaintext, fontsize=9.5, label=<
+        <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="4">
+        <TR><TD ALIGN="LEFT"><B>框架陷阱：为什么必须显式覆写</B></TD></TR>
+        <TR><TD ALIGN="LEFT">框架 <FONT FACE="Consolas">CRUDBase._supports_soft_delete</FONT> 要求三列齐全：</TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT FACE="Consolas">is_deleted / deleted_time / <B>deleted_id</B></FONT></TD></TR>
+        <TR><TD ALIGN="LEFT">本域不记 deleted_id（删除人由操作日志承担），直接继承会导致：</TD></TR>
+        <TR><TD ALIGN="LEFT">· <FONT FACE="Consolas">delete()</FONT> 退化为物理删除 —— 数据真的没了</TD></TR>
+        <TR><TD ALIGN="LEFT">· <FONT FACE="Consolas">_soft_delete_values()</FONT> 写入不存在的列 → ArgumentError</TD></TR>
+        <TR><TD ALIGN="LEFT"><FONT FACE="Consolas">EldercareCRUD</FONT> 把判定改为「两列齐全」并覆写取值方法。</TD></TR>
+        </TABLE>>];
+    { rank=same; code; }
+}

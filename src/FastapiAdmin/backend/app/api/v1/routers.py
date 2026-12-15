@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.modules.common.file.controller import FileRouter
+from app.modules.eldercare import ELDERCARE_ROUTERS
 from app.modules.generator.gencode.controller import GenRouter
 from app.modules.monitor.cache.controller import CacheRouter
 from app.modules.monitor.health.controller import HealthRouter
@@ -57,6 +58,7 @@ DOMAIN_CONTROLLERS: dict[str, list[APIRouter]] = {
     ],
     "/generator": [GenRouter],
     "/common": [FileRouter],
+    "/eldercare": ELDERCARE_ROUTERS,
 }
 
 api_v1 = APIRouter()
