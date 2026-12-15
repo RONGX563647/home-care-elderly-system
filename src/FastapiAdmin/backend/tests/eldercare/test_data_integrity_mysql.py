@@ -288,11 +288,43 @@ def test_all_verify_checks_pass(conn, sql_dir: Path) -> None:
     assert not failed, f"以下勾稽检查未通过：{failed}"
 
 
+def _unique_keys(conn, table: str) -> dict[str, list[str]]:
+    """``{索引名: [列名, ...]}``，只取唯一索引（含 PRIMARY）。"""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT INDEX_NAME, COLUMN_NAME FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND NON_UNIQUE = 0
+            ORDER BY INDEX_NAME, SEQ_IN_INDEX
+            """,
+            (table,),
+        )
+        keys: dict[str, list[str]] = {}
+        for index, column in cur.fetchall():
+            keys.setdefault(index, []).append(column)
+        return keys
+
+
 def test_business_code_uniqueness(conn) -> None:
     """业务码在真库上确实由唯一索引兜底，不依赖应用层查重。
 
-    同 ``test_check_constraints_reject_bad_data``：断言错误号 1062（Duplicate
-    entry），而不是任何异常都算 —— 表名拼错也会抛异常，那样测试形同虚设。
+    断言到错误号 1062 **且**报错里带着我们故意重复的那个值，而不是
+    「抛了任何异常就算过」——表名拼错、缺列同样会抛异常，那样测试形同虚设。
+
+    插法上踩过两个坑，都记在这里：
+
+    1. 不能写成 ``INSERT INTO t (col) SELECT col FROM t LIMIT 1``。它依赖
+       非严格模式给其余 NOT NULL 列填隐式默认值，而 MySQL 8 默认
+       ``STRICT_TRANS_TABLES``，会先报 1364 ``Field '...' doesn't have a
+       default value``，根本走不到唯一索引。这条测试原先用
+       ``pytest.raises(Exception)``，于是把这个 1364 当成了「唯一索引生效」。
+    2. 也不能整行复制。``t_elder`` 同时有 ``uk_elder_id`` 与
+       ``uk_elder_id_card``，复制第二行时它的 ``elder_id`` 已存在，会先撞上
+       另一条索引 —— 于是「id_card 被拦住」的断言其实是别的索引拦的。
+
+    所以这里是：``CREATE TEMPORARY TABLE ... LIKE`` 复制出同名临时表（索引
+    跟着复制、外键不带），再把临时表里「除被测索引外」的唯一索引全部删掉，
+    这样 1062 只可能来自被测的那一条。
     """
     pymysql = pytest.importorskip("pymysql", reason="需要 pymysql：pip install pymysql")
     for table, column in [
@@ -303,13 +335,53 @@ def test_business_code_uniqueness(conn) -> None:
         ("t_order", "order_id"),
         ("t_bill", "bill_id"),
     ]:
-        with pytest.raises(pymysql.err.IntegrityError) as excinfo:
-            with conn.cursor() as cur:
-                cur.execute(f"""
-                    INSERT INTO `{table}` (`{column}`)
-                    SELECT `{column}` FROM `{table}` LIMIT 1
-                """)
+        indexes = _unique_keys(conn, table)
+        target = [name for name, cols in indexes.items() if cols == [column]]
+        assert target, f"{table} 没有以 {column} 单列构成的唯一索引：{indexes}"
+        target_index = target[0]
+
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT `{column}` FROM `{table}` LIMIT 1")
+            row = cur.fetchone()
+        assert row is not None, f"{table} 没有数据，无法验证唯一索引"
+        dup = row[0]
+
+        tmp = f"_tmp_uk_{table}"
+        with conn.cursor() as cur:
+            cur.execute(f"DROP TEMPORARY TABLE IF EXISTS `{tmp}`")
+            cur.execute(f"CREATE TEMPORARY TABLE `{tmp}` LIKE `{table}`")
+            cur.execute(
+                """
+                SELECT COLUMN_NAME FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME <> 'id'
+                ORDER BY ORDINAL_POSITION
+                """,
+                (table,),
+            )
+            cols = [r[0] for r in cur.fetchall()]
+            # 只保留被测的唯一索引，其余唯一索引全删，让 1062 的责任唯一。
+            # PRIMARY 不动：``id`` 是自增列且不参与复制，两行会拿到不同 id，
+            # 不会撞主键；何况 auto_increment 列必须留在某个键里，删掉主键
+            # MySQL 会直接拒绝（1075）。
+            for name in indexes:
+                if name not in (target_index, "PRIMARY"):
+                    cur.execute(f"ALTER TABLE `{tmp}` DROP INDEX `{name}`")
+
+            col_list = ", ".join(f"`{c}`" for c in cols)
+            select_list = ", ".join("%s" if c == column else f"`{c}`" for c in cols)
+            # 先灌一行原样数据，再灌一行「只有目标列重复」的数据。
+            cur.execute(f"INSERT INTO `{tmp}` ({col_list}) SELECT {col_list} FROM `{table}` LIMIT 1")
+            with pytest.raises(pymysql.err.IntegrityError) as excinfo:
+                cur.execute(
+                    f"INSERT INTO `{tmp}` ({col_list}) SELECT {select_list} FROM `{table}` LIMIT 1 OFFSET 1",
+                    (dup,),
+                )
+            cur.execute(f"DROP TEMPORARY TABLE IF EXISTS `{tmp}`")
+
         assert excinfo.value.args[0] == 1062, f"{table}.{column} 未被唯一索引拦住：{excinfo.value}"
+        assert f"'{dup}'" in str(excinfo.value), (
+            f"{table}.{column} 报的不是我们撞的那个值（{dup!r}）：{excinfo.value}"
+        )
 
 
 def test_money_columns_are_integer_cents(conn) -> None:
