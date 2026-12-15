@@ -27,7 +27,9 @@ pipeline {
         booleanParam(name: 'SEED_DATA', defaultValue: true, description: 'INIT_SQL 为真时是否灌入 sql/02_test_data.sql')
         // .env 每次部署都由 env.template 重新渲染（SECRET_KEY 除外），
         // 所以演示开关必须走参数，直接改服务器上的 .env 会被下次部署冲掉。
-        booleanParam(name: 'DEMO_MODE', defaultValue: true, description: '演示模式：非 GET 请求返回 400（登录等白名单接口除外）')
+        // 默认关闭：种子 ip_white_list 只有 127.0.0.1，而浏览器请求经 docker
+        // 网关过来是 172.17.0.1，开着会让除登录外的所有写操作返回 400。
+        booleanParam(name: 'DEMO_MODE', defaultValue: false, description: '演示模式：非 GET 请求返回 400（登录等白名单接口除外）。默认关，只读演示时才开')
     }
 
     environment {
