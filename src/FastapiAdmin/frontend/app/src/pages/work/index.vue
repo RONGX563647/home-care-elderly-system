@@ -92,7 +92,7 @@ const careElder = computed(() => familyElder())
     <view v-if="isElder" class="yl-page yl-page--elder">
       <view class="yl-head">
         <view class="min-w-0 flex-1">
-          <view class="yl-hi" style="font-size: 20px">
+          <view class="yl-hi">
             我的工单
           </view>
           <view class="yl-sub">
@@ -153,7 +153,7 @@ const careElder = computed(() => familyElder())
     <view v-else-if="isFamily" class="yl-page yl-page--family">
       <view class="yl-head">
         <view class="min-w-0 flex-1">
-          <view class="yl-hi" style="font-size: 20px">
+          <view class="yl-hi">
             家人与住址
           </view>
         </view>

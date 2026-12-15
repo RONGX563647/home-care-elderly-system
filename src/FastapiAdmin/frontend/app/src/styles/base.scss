@@ -16,14 +16,27 @@ page,
 
   /* 统一按钮：Web 端 control 40px，移动端保持 44px 触控下限 */
   --wot-button-radius-main: 24rpx;
-  --wot-button-height-mini: 32px;
+  --wot-button-height-mini: 36px;
   --wot-button-height-small: 44px;
-  --wot-button-height-medium: 44px;
-  --wot-button-height-large: 48px;
-  --wot-button-font-size-mini: 24rpx;
-  --wot-button-font-size-small: 28rpx;
-  --wot-button-font-size-medium: 28rpx;
-  --wot-button-font-size-large: 30rpx;
+  --wot-button-height-medium: 48px;
+  --wot-button-height-large: 52px;
+  --wot-button-font-size-mini: 26rpx;
+  --wot-button-font-size-small: 30rpx;
+  --wot-button-font-size-medium: 32rpx;
+  --wot-button-font-size-large: 34rpx;
+
+  /* 底部 tabbar：服务对象多为老年人，图标与文案放大，整栏加高（默认 50px / 24px / 10px） */
+  --wot-tabbar-height: 64px;
+  --wot-tabbar-item-icon-size: 28px;
+  --wot-tabbar-item-title-font-size: 14px;
+  --wot-tabbar-item-title-line-height: 20px;
+
+  /* 表单 / 列表内 Wot 组件字号同步放大，避免各页出现 26rpx 的小字 */
+  --wot-typography-label-size-extra-small: 13px;
+  --wot-typography-label-size-super-small: 12px;
+  --wot-typography-label-size-main: 14px;
+  --wot-typography-label-size-small: 13px;
+  --wot-typography-body-size-main: 15px;
 
   /* 与 Web --fa-text-* 对齐的文字层级 */
   --fa-text-1: #111827;

@@ -1,14 +1,21 @@
-<svg width="240" height="240" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FastapiAdmin">
+<svg width="240" height="240" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="居家养老智慧服务管理系统">
   <defs>
-    <linearGradient id="fa-brand-v2" x1="18" y1="12" x2="224" y2="232" gradientUnits="userSpaceOnUse">
+    <linearGradient id="yl-brand-logo" x1="18" y1="12" x2="224" y2="232" gradientUnits="userSpaceOnUse">
       <stop stop-color="#4F6BFF"/>
       <stop offset="1" stop-color="#6D5BFF"/>
     </linearGradient>
+    <linearGradient id="yl-brand-heart" x1="92" y1="132" x2="150" y2="182" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8FA0FF"/>
+      <stop offset="1" stop-color="#B9A8FF"/>
+    </linearGradient>
   </defs>
-  <rect width="240" height="240" rx="56" fill="url(#fa-brand-v2)"/>
+  <rect width="240" height="240" rx="56" fill="url(#yl-brand-logo)"/>
   <g fill="#FFFFFF">
-    <rect x="56" y="48" width="42" height="144" rx="12"/>
-    <path d="M68 48H190L168 69L190 90H68C61.373 90 56 84.627 56 78V60C56 53.373 61.373 48 68 48Z"/>
-    <path d="M68 112H156L140 130L156 148H68C61.373 148 56 142.627 56 136V124C56 117.373 61.373 112 68 112Z"/>
+    <path d="M120 46 202 116l-13 15-69-59-69 59-13-15z"/>
+    <path d="M60 132h120v50a10 10 0 0 1-10 10H70a10 10 0 0 1-10-10z"/>
   </g>
+  <path
+    d="M120 184c0 0-26-16-26-32 0-9 6-15 14-15 5 0 9 3 12 8 3-5 7-8 12-8 8 0 14 6 14 15 0 16-26 32-26 32z"
+    fill="url(#yl-brand-heart)"
+  />
 </svg>

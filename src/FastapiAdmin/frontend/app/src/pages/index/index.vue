@@ -231,7 +231,7 @@ function goSubsidy() {
             {{ greeting }}，{{ elder.name }}
           </view>
           <view class="yl-sub">
-            {{ demoDate }} · 晴 8℃ · 本周有 {{ weekVisits }} 次上门服务
+            {{ demoDate }} · 晴 8℃ · 本周 {{ weekVisits }} 次上门服务
           </view>
         </view>
         <view class="yl-msg-btn" @click="ui.messages = true">
@@ -318,7 +318,7 @@ function goSubsidy() {
     <view v-else-if="isFamily" class="yl-page yl-page--family">
       <view class="yl-head">
         <view class="min-w-0 flex-1">
-          <view class="yl-hi" style="font-size: 20px">
+          <view class="yl-hi">
             我的家人
           </view>
         </view>

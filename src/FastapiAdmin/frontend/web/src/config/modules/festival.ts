@@ -61,7 +61,7 @@ export const festivalConfigList: FestivalConfig[] = [
     isResidentBanner: true,
     count: 3,
     scrollText:
-      '🎉 {{version}}版本正式上线！能力全面提升，配套完整交付方案，助力高效开发与商业落地。 <a href="{{introduceUrl}}" target="_blank" rel="noopener noreferrer">👉 立即体验演示</a>',
+      '居家养老智慧服务管理系统 {{version}} 演示环境：工单调度、服务留痕、补贴结算与行业监管全流程可体验。',
   },
 
   /**

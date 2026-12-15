@@ -607,10 +607,10 @@
   },
   "login": {
     "leftView": {
-      "title": "A backend system of beauty and efficiency",
-      "subTitle": "Provide secure, efficient, and scalable management solutions to help enterprises digitalize and grow their businesses."
+      "title": "Home-based Elderly Care Service Platform",
+      "subTitle": "Dispatching, service records, subsidy settlement and supervision of local elderly care services."
     },
-    "title": "Welcome back 👋",
+    "title": "Sign in to the care platform 👋",
     "subTitle": "Enter your account details to start managing your project",
     "versionLabel": "Version",
     "quickSelectAccount": "Quick select account",

@@ -91,7 +91,7 @@ page {
 
 .yl-hi {
   color: var(--wot-text-main);
-  font-size: 23px;
+  font-size: 26.5px;
   font-weight: 850;
   letter-spacing: -0.3px;
   line-height: 1.25;
@@ -100,7 +100,7 @@ page {
 .yl-sub {
   margin-top: 4px;
   color: var(--yl-warm-muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -113,13 +113,13 @@ page {
 
 .yl-sec__title {
   color: var(--wot-text-main);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
 }
 
 .yl-sec__link {
   color: var(--wot-text-auxiliary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -175,13 +175,13 @@ page {
   gap: 8px;
   margin-bottom: 5px;
   color: var(--wot-text-main);
-  font-size: 13.5px;
+  font-size: 15.5px;
   font-weight: 750;
 }
 
 .yl-item__s {
   color: var(--wot-text-auxiliary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.7;
 }
 
@@ -195,7 +195,7 @@ page {
 
 .yl-faint {
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 .yl-strong {
@@ -214,7 +214,7 @@ page {
   border-radius: 999px;
   background: var(--yl-slate-soft);
   color: var(--wot-text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
@@ -222,8 +222,8 @@ page {
 
 .yl-pill::before {
   content: '';
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
   opacity: 0.85;
@@ -296,20 +296,20 @@ page {
 }
 
 .yl-sos__main {
-  font-size: 30px;
+  font-size: 34.5px;
   font-weight: 850;
   letter-spacing: 1px;
 }
 
 .yl-sos__cap {
-  font-size: 11px;
+  font-size: 12.5px;
   letter-spacing: 0.5px;
   opacity: 0.92;
 }
 
 .yl-sos-tip {
   color: #be123c;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.6;
   text-align: center;
@@ -345,22 +345,22 @@ page {
 .yl-tile__ic {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  font-size: 16px;
+  font-size: 24px;
   font-weight: 800;
 }
 
 .yl-tile__name {
   color: var(--wot-text-main);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 700;
 }
 
 .yl-tile__price {
   color: var(--yl-warm-muted);
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -387,14 +387,14 @@ page {
   border-radius: 14px;
   background: var(--wot-filled-content);
   color: var(--wot-text-main);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 750;
   text-align: left;
 }
 
 .yl-quick__item small {
   color: var(--yl-warm-muted);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -416,7 +416,7 @@ page {
 
 .yl-now-card__ttl {
   color: var(--wot-text-main);
-  font-size: 14.5px;
+  font-size: 16.5px;
   font-weight: 800;
 }
 
@@ -441,7 +441,7 @@ page {
 
 .yl-mini-lines {
   color: var(--yl-warm-muted);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.75;
 }
 
@@ -449,7 +449,7 @@ page {
 
 .yl-amount {
   color: var(--wot-text-main);
-  font-size: 34px;
+  font-size: 39px;
   font-weight: 850;
   letter-spacing: -1px;
   line-height: 1.2;
@@ -472,7 +472,7 @@ page {
   justify-content: space-between;
   padding: 3px 0;
   color: var(--wot-text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .yl-fee__line.is-big {
@@ -480,7 +480,7 @@ page {
   padding-top: 9px;
   border-top: 1px dashed var(--wot-border-main);
   color: var(--wot-text-main);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
 }
 
@@ -501,7 +501,7 @@ page {
   gap: 4px;
   margin-bottom: 6px;
   color: var(--wot-text-secondary);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 650;
 }
 
@@ -512,7 +512,7 @@ page {
 .yl-field__hint {
   margin-top: 4px;
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
@@ -524,7 +524,7 @@ page {
   border-radius: 12px;
   background: var(--wot-filled-content);
   color: var(--wot-text-main);
-  font-size: 13.5px;
+  font-size: 15.5px;
   line-height: 1.5;
 }
 
@@ -565,7 +565,7 @@ uni-input.yl-input .uni-input-input {
   border-radius: 999px;
   background: var(--wot-filled-content);
   color: var(--wot-text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -594,7 +594,7 @@ uni-input.yl-input .uni-input-input {
   border-radius: 10px;
   background: var(--wot-filled-content);
   color: var(--wot-text-auxiliary);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 700;
   text-align: center;
 }
@@ -616,13 +616,13 @@ uni-input.yl-input .uni-input-input {
   border-radius: 12px;
   background: var(--wot-filled-oppo);
   color: var(--wot-text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.65;
 }
 
 .yl-notice__icon {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
 }
 
@@ -645,7 +645,7 @@ uni-input.yl-input .uni-input-input {
   padding: 9px 11px;
   border-bottom: 1px solid var(--wot-border-main);
   color: var(--wot-text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -668,7 +668,7 @@ uni-input.yl-input .uni-input-input {
 .yl-check__st {
   flex-shrink: 0;
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 650;
 }
 
@@ -743,21 +743,21 @@ uni-input.yl-input .uni-input-input {
   display: block;
   margin-bottom: 2px;
   color: var(--wot-text-main);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 700;
 }
 
 .yl-tl__desc {
   display: block;
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
   line-height: 1.5;
 }
 
 .yl-tl__tm {
   flex-shrink: 0;
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 650;
 }
 
@@ -770,7 +770,7 @@ uni-input.yl-input .uni-input-input {
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--wot-border-main);
-  font-size: 12.5px;
+  font-size: 14.5px;
   line-height: 1.55;
 }
 
@@ -806,12 +806,12 @@ uni-input.yl-input .uni-input-input {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: var(--yl-blue-soft);
   color: var(--yl-blue);
-  font-size: 16px;
+  font-size: 21px;
   font-weight: 800;
 }
 
@@ -843,13 +843,13 @@ uni-input.yl-input .uni-input-input {
 .yl-mode-card__t {
   display: block;
   margin-bottom: 3px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 750;
 }
 
 .yl-mode-card__s {
   display: block;
-  font-size: 11px;
+  font-size: 12.5px;
   opacity: 0.9;
   line-height: 1.5;
 }
@@ -873,7 +873,7 @@ uni-input.yl-input .uni-input-input {
 
 .yl-wk-head__h {
   color: var(--wot-text-main);
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 850;
   letter-spacing: -0.3px;
 }
@@ -881,7 +881,7 @@ uni-input.yl-input .uni-input-input {
 .yl-wk-head__p {
   margin-top: 4px;
   color: var(--wot-text-auxiliary);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 
 .yl-wk-card {
@@ -903,7 +903,7 @@ uni-input.yl-input .uni-input-input {
 .yl-wk-card__t {
   display: block;
   color: var(--wot-text-main);
-  font-size: 14.5px;
+  font-size: 16.5px;
   font-weight: 750;
 }
 
@@ -911,7 +911,7 @@ uni-input.yl-input .uni-input-input {
   display: block;
   margin-top: 2px;
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -921,7 +921,7 @@ uni-input.yl-input .uni-input-input {
   gap: 5px;
   margin-bottom: 11px;
   color: var(--wot-text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -1002,7 +1002,7 @@ uni-input.yl-input .uni-input-input {
   position: absolute;
   bottom: 14px;
   color: #94a3b8;
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 /* ---------------- 照片格 ---------------- */
@@ -1020,12 +1020,12 @@ uni-input.yl-input .uni-input-input {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 72px;
+  height: 82px;
   border: 1px dashed var(--wot-border-main);
   border-radius: 10px;
   background: var(--wot-filled-oppo);
   color: var(--wot-text-auxiliary);
-  font-size: 10.5px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -1037,7 +1037,7 @@ uni-input.yl-input .uni-input-input {
 }
 
 .yl-photo__ic {
-  font-size: 17px;
+  font-size: 19.5px;
 }
 
 /* ---------------- 弹层 ---------------- */
@@ -1063,7 +1063,7 @@ uni-input.yl-input .uni-input-input {
 
 .yl-sheet__title {
   color: var(--wot-text-main);
-  font-size: 17px;
+  font-size: 19.5px;
   font-weight: 800;
   line-height: 1.35;
 }
@@ -1071,7 +1071,7 @@ uni-input.yl-input .uni-input-input {
 .yl-sheet__sub {
   margin-top: 4px;
   color: var(--wot-text-auxiliary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -1079,11 +1079,12 @@ uni-input.yl-input .uni-input-input {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--wot-filled-oppo);
   color: var(--wot-text-auxiliary);
+  font-size: 17px;
 }
 
 .yl-sheet__body {
@@ -1108,7 +1109,7 @@ uni-input.yl-input .uni-input-input {
 .yl-sheet__dsec {
   margin: 14px 0 8px;
   color: var(--wot-text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 750;
 }
 
@@ -1126,7 +1127,7 @@ uni-input.yl-input .uni-input-input {
   border-radius: 12px;
   background: var(--wot-filled-content);
   color: var(--wot-text-main);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
   transition: transform 0.12s, opacity 0.12s;
@@ -1169,12 +1170,12 @@ uni-input.yl-input .uni-input-input {
   min-height: 34px;
   padding: 0 12px;
   border-radius: 9px;
-  font-size: 12.5px;
+  font-size: 14.5px;
 }
 
 .yl-btn--lg {
   min-height: 50px;
-  font-size: 15.5px;
+  font-size: 18px;
 }
 
 .yl-btn[disabled] {
@@ -1186,7 +1187,7 @@ uni-input.yl-input .uni-input-input {
 .yl-empty {
   padding: 40px 0;
   color: var(--wot-text-auxiliary);
-  font-size: 12.5px;
+  font-size: 14.5px;
   text-align: center;
 }
 
@@ -1215,22 +1216,22 @@ uni-input.yl-input .uni-input-input {
 
 /* ---------------- 大字模式（适老化） ---------------- */
 
-.yl-big .yl-hi { font-size: 28px; }
-.yl-big .yl-sub { font-size: 13px; }
+.yl-big .yl-hi { font-size: 32px; }
+.yl-big .yl-sub { font-size: 15px; }
 .yl-big .yl-sos { width: 176px; height: 176px; }
-.yl-big .yl-sos__main { font-size: 34px; }
-.yl-big .yl-sos__cap { font-size: 12.5px; }
-.yl-big .yl-tile__name { font-size: 14px; }
-.yl-big .yl-tile__price { font-size: 11px; }
+.yl-big .yl-sos__main { font-size: 39px; }
+.yl-big .yl-sos__cap { font-size: 14.5px; }
+.yl-big .yl-tile__name { font-size: 16px; }
+.yl-big .yl-tile__price { font-size: 12.5px; }
 .yl-big .yl-tile { padding: 14px 8px 12px; }
-.yl-big .yl-tile__ic { width: 48px; height: 48px; font-size: 18px; }
-.yl-big .yl-sec__title { font-size: 17px; }
-.yl-big .yl-now-card__ttl { font-size: 16px; }
-.yl-big .yl-mini-lines { font-size: 13px; }
-.yl-big .yl-item__t { font-size: 15px; }
-.yl-big .yl-item__s { font-size: 13px; }
-.yl-big .yl-quick__item { padding: 14px; font-size: 14px; }
-.yl-big .yl-quick__item small { font-size: 11.5px; }
+.yl-big .yl-tile__ic { width: 58px; height: 58px; font-size: 27px; }
+.yl-big .yl-sec__title { font-size: 19.5px; }
+.yl-big .yl-now-card__ttl { font-size: 18.5px; }
+.yl-big .yl-mini-lines { font-size: 15px; }
+.yl-big .yl-item__t { font-size: 17px; }
+.yl-big .yl-item__s { font-size: 15px; }
+.yl-big .yl-quick__item { padding: 14px; font-size: 16px; }
+.yl-big .yl-quick__item small { font-size: 13px; }
 .yl-big .yl-card,
 .yl-big .yl-item { padding: 16px; }
 
@@ -1245,7 +1246,7 @@ uni-input.yl-input .uni-input-input {
   border-radius: 13px;
   background: var(--wot-filled-content);
   color: var(--wot-text-main);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -1295,7 +1296,7 @@ uni-input.yl-input .uni-input-input {
   display: block;
   margin-top: 2px;
   color: var(--wot-text-auxiliary);
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 /* ---------------- 三列统计 ---------------- */
@@ -1316,7 +1317,7 @@ uni-input.yl-input .uni-input-input {
 .yl-stat__v {
   display: block;
   color: var(--wot-text-main);
-  font-size: 18px;
+  font-size: 20.5px;
   font-weight: 850;
   line-height: 1.3;
 }
@@ -1325,7 +1326,7 @@ uni-input.yl-input .uni-input-input {
   display: block;
   margin-top: 2px;
   color: var(--wot-text-auxiliary);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 /* ---------------- 紧急呼叫 Hero ---------------- */
@@ -1345,7 +1346,7 @@ uni-input.yl-input .uni-input-input {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.4px;
   opacity: 0.92;
@@ -1366,13 +1367,13 @@ uni-input.yl-input .uni-input-input {
 
 .yl-hero__t {
   margin: 8px 0 4px;
-  font-size: 18px;
+  font-size: 20.5px;
   font-weight: 850;
   letter-spacing: -0.2px;
 }
 
 .yl-hero__s {
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.6;
   opacity: 0.9;
 }
@@ -1385,7 +1386,7 @@ uni-input.yl-input .uni-input-input {
 }
 
 .yl-timer__num {
-  font-size: 30px;
+  font-size: 34.5px;
   font-weight: 850;
   line-height: 1;
 }
@@ -1516,7 +1517,7 @@ uni-input.yl-input .uni-input-input {
   border-radius: 999px;
   background: var(--wot-filled-content);
   color: var(--wot-text-main);
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 700;
 }
 
@@ -1537,7 +1538,7 @@ uni-input.yl-input .uni-input-input {
   border-radius: 50%;
   background: var(--yl-green-soft);
   color: var(--yl-green);
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 800;
 }
 

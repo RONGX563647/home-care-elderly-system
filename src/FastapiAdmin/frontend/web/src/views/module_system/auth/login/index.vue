@@ -2,7 +2,7 @@
 <template>
   <div class="login-page-root flex h-screen w-full flex-col overflow-hidden" :style="loginBgStyle">
     <FaLoginCenterBackdrop v-if="panelAlign === 'center'" viewport-fixed />
-    <FaAuthTopBar v-model:panel-align="panelAlign" />
+    <FaAuthTopBar />
 
     <div
       class="login-auth-split relative z-1 flex min-h-0 flex-1 overflow-hidden"
@@ -43,61 +43,28 @@
                     </div>
 
                     <template v-if="authPanel === 'login'">
-                      <template v-if="loginFlowMode === 'account'">
-                        <FaLoginAccountForm
-                          ref="accountFormRef"
-                          v-model:is-passing="isPassing"
-                          v-model:is-click-pass="isClickPass"
-                          v-model:login-form="loginForm"
-                          :rules="rules"
-                          :captcha-state="captchaState"
-                          :code-loading="codeLoading"
-                          :demo-account-key="demoAccountKey"
-                          :accounts="accounts"
-                          :form-key="formKey"
-                          :is-dark="isDark"
-                          :drag-verify-text-color="dragVerifyTextColor"
-                          :loading="loading"
-                          @submit="handleSubmit"
-                          @setup-account="setupAccount"
-                          @get-captcha="getCaptcha"
-                          @open-mobile="openMobileLogin"
-                          @open-qr="openQrLogin"
-                          @forget="setAuthPanel('forget')"
-                          @register="setAuthPanel('register')"
-                          @oauth="handleOAuthLogin"
-                          @slider-pass="handleSliderPass"
-                          @request-puzzle="handlePuzzleRequest"
-                        />
-                      </template>
-
-                      <FaLoginMobilePanel
-                        v-else-if="loginFlowMode === 'mobile'"
-                        @back="backToAccountLogin"
-                        @register="setAuthPanel('register')"
-                        @success="handleMobileLoginSuccess"
-                      />
-
-                      <FaLoginQrPanel
-                        v-else-if="loginFlowMode === 'qr'"
-                        @back="backToAccountLogin"
-                        @register="setAuthPanel('register')"
+                      <FaLoginAccountForm
+                        ref="accountFormRef"
+                        v-model:is-passing="isPassing"
+                        v-model:is-click-pass="isClickPass"
+                        v-model:login-form="loginForm"
+                        :rules="rules"
+                        :captcha-state="captchaState"
+                        :code-loading="codeLoading"
+                        :demo-account-key="demoAccountKey"
+                        :accounts="accounts"
+                        :form-key="formKey"
+                        :is-dark="isDark"
+                        :drag-verify-text-color="dragVerifyTextColor"
+                        :loading="loading"
+                        @submit="handleSubmit"
+                        @setup-account="setupAccount"
+                        @get-captcha="getCaptcha"
+                        @forget="setAuthPanel('forget')"
+                        @slider-pass="handleSliderPass"
+                        @request-puzzle="handlePuzzleRequest"
                       />
                     </template>
-
-                    <FaLoginRegisterPanel
-                      v-else-if="authPanel === 'register'"
-                      ref="registerPanelRef"
-                      v-model:register-agreement-read="registerAgreementRead"
-                      v-model:register-form="registerForm"
-                      :register-rules="registerRules"
-                      :form-key="formKey"
-                      :register-loading="registerLoading"
-                      :user-agreement-href="userAgreementHref"
-                      @submit="submitRegister"
-                      @to-login="setAuthPanel('login')"
-                      @oauth="handleOAuthLogin"
-                    />
 
                     <FaLoginForgetPanel
                       v-else
@@ -180,29 +147,21 @@
 
 <script setup lang="ts">
 import type { LocationQuery, RouteLocationRaw } from "vue-router";
-import AuthAPI, {
-  type CaptchaInfo,
-  type LoginFormData,
-  type OAuthProvider,
-} from "@/api/module_system/auth";
+import AuthAPI, { type CaptchaInfo, type LoginFormData } from "@/api/module_system/auth";
 
-import UserAPI, { type ForgetPasswordForm, type RegisterForm } from "@/api/module_system/user";
+import UserAPI, { type ForgetPasswordForm } from "@/api/module_system/user";
 import { useConfigStore, useAppStore, useSettingsStore, useUserStore } from "@stores";
-import { Auth, HttpError, openOAuthLoginPopup } from "@utils";
-import { ElMessage } from "element-plus";
+import { HttpError } from "@utils";
 import type { FormRules } from "element-plus";
 import type { Account, AccountKey } from "./types";
 import { useLoginPanelAlign } from "./components/composables/useLoginPanelAlign";
 import type FaLoginAccountForm from "./components/forms/FaLoginAccountForm.vue";
-import type FaLoginRegisterPanel from "./components/panels/FaLoginRegisterPanel.vue";
 import type FaLoginForgetPanel from "./components/panels/FaLoginForgetPanel.vue";
 
 defineOptions({ name: "Login" });
 
-type AuthPanel = "login" | "register" | "forget";
-
-/** 登录区内：账号密码 ↔ 手机号 ↔ 扫码（扫码 / 手机号为演示交互） */
-type LoginFlowMode = "account" | "mobile" | "qr";
+/** 仅保留账号登录与忘记密码；手机号 / 扫码 / 第三方 / 注册入口属框架演示功能，本系统不使用 */
+type AuthPanel = "login" | "forget";
 
 const configStore = useConfigStore();
 const settingStore = useSettingsStore();
@@ -213,274 +172,21 @@ const { t, locale } = useI18n();
 const { panelAlign } = useLoginPanelAlign();
 
 const authPanel = ref<AuthPanel>("login");
-const loginFlowMode = ref<LoginFlowMode>("account");
 
-const panelTitle = computed(() => {
-  if (authPanel.value === "forget") return t("login.resetPassword");
-  if (
-    authPanel.value === "login" &&
-    (loginFlowMode.value === "mobile" || loginFlowMode.value === "qr")
-  ) {
-    return t("login.qrLoginTitle");
-  }
-  return t("login.title");
-});
+const panelTitle = computed(() =>
+  authPanel.value === "forget" ? t("login.resetPassword") : t("login.title")
+);
 
-const panelSubTitle = computed(() => {
-  if (authPanel.value === "register") return t("register.subTitle");
-  if (authPanel.value === "forget") return t("forgetPassword.subTitle");
-  if (authPanel.value === "login" && loginFlowMode.value === "mobile") {
-    return t("login.mobileLoginSubTitle");
-  }
-  if (authPanel.value === "login" && loginFlowMode.value === "qr") {
-    return t("login.qrLoginSubTitle");
-  }
-  return t("login.subTitle");
-});
-
-const userAgreementHref = computed(() => configStore.configData?.clause?.config_value || "");
+const panelSubTitle = computed(() =>
+  authPanel.value === "forget" ? t("forgetPassword.subTitle") : t("login.subTitle")
+);
 
 function setAuthPanel(panel: AuthPanel) {
   authPanel.value = panel;
-  if (panel !== "login") {
-    loginFlowMode.value = "account";
-  }
   nextTick(() => {
     accountFormRef.value?.clearValidate?.();
-    registerPanelRef.value?.clearValidate?.();
     forgetPanelRef.value?.clearValidate?.();
   });
-}
-
-function openMobileLogin() {
-  loginFlowMode.value = "mobile";
-}
-
-function openQrLogin() {
-  loginFlowMode.value = "qr";
-}
-
-function backToAccountLogin() {
-  loginFlowMode.value = "account";
-  nextTick(() => {
-    getCaptcha();
-    accountFormRef.value?.resetDragVerify?.();
-    isPassing.value = false;
-    isClickPass.value = false;
-  });
-}
-
-const OAUTH_POPUP_NAME = "fa-oauth-login";
-const OAUTH_RESULT_KEY = "fa-oauth-popup-result";
-let oauthPopup: Window | null = null;
-let oauthPopupTimer: number | null = null;
-const oauthCompleting = ref(false);
-
-function clearOAuthPopupTimer() {
-  if (oauthPopupTimer !== null) {
-    window.clearInterval(oauthPopupTimer);
-    oauthPopupTimer = null;
-  }
-}
-
-function closeOAuthPopup() {
-  clearOAuthPopupTimer();
-  if (oauthPopup && !oauthPopup.closed) oauthPopup.close();
-  oauthPopup = null;
-}
-
-/** opener 可能被第三方平台的 COOP 断开，结果同时写入同源 localStorage。 */
-function consumeOAuthPopupResult(): boolean {
-  const raw = localStorage.getItem(OAUTH_RESULT_KEY);
-  if (!raw) return false;
-  localStorage.removeItem(OAUTH_RESULT_KEY);
-  try {
-    const result = JSON.parse(raw) as { type?: string; message?: string };
-    if (result.type === "fa-oauth-success") {
-      closeOAuthPopup();
-      void finishOAuthFromPopup();
-    } else if (result.type === "fa-oauth-error") {
-      closeOAuthPopup();
-      ElMessage.error(result.message || t("login.oauthLoginFailed"));
-    }
-  } catch {
-    // 非法结果直接忽略
-  }
-  return true;
-}
-
-function handleOAuthLogin(provider: OAuthProvider) {
-  closeOAuthPopup();
-  localStorage.removeItem(OAUTH_RESULT_KEY);
-  oauthPopup = openOAuthLoginPopup(provider);
-  if (!oauthPopup) {
-    ElMessage.warning(t("login.oauthPopupBlocked"));
-    return;
-  }
-  oauthPopup.focus();
-  // 用户手动关闭弹窗时释放引用；成功消息会由 finishOAuthFromPopup 清理。
-  oauthPopupTimer = window.setInterval(() => {
-    if (consumeOAuthPopupResult()) return;
-    if (!oauthPopup || oauthPopup.closed) closeOAuthPopup();
-  }, 500);
-}
-
-async function finishOAuthFromPopup() {
-  if (oauthCompleting.value) return;
-  oauthCompleting.value = true;
-  loading.value = true;
-  try {
-    await userStore.refreshTokenFn();
-    await userStore.getUserInfo();
-    await configStore.getConfig(true);
-    userStore.setLoginStatus(true);
-    ElNotification({
-      title: t("login.oauthNoticeTitle"),
-      message: t("login.oauthLoginSuccess"),
-      type: "success",
-    });
-    closeOAuthPopup();
-    await router.replace(resolveRedirectTarget(route.query));
-    if (settingStore.showGuide) appStore.showGuide(true);
-  } catch (error) {
-    console.error("[Login] OAuth popup:", error);
-    ElMessage.error(t("login.oauthLoginFailed"));
-  } finally {
-    oauthCompleting.value = false;
-    loading.value = false;
-  }
-}
-
-function handleOAuthStorage(event: StorageEvent) {
-  if (event.key === OAUTH_RESULT_KEY && event.newValue) consumeOAuthPopupResult();
-}
-
-function handleOAuthMessage(event: MessageEvent) {
-  if (event.origin !== window.location.origin) return;
-  const data = event.data as { type?: string; message?: string } | null;
-  if (!data || typeof data.type !== "string") return;
-  if (data.type === "fa-oauth-success") {
-    closeOAuthPopup();
-    void finishOAuthFromPopup();
-  } else if (data.type === "fa-oauth-error") {
-    closeOAuthPopup();
-    ElMessage.error(data.message || t("login.oauthLoginFailed"));
-  }
-}
-
-async function handleMobileLoginSuccess() {
-  await router.replace(resolveRedirectTarget(route.query));
-}
-
-function oauthRedirectTarget(query: Record<string, unknown>): RouteLocationRaw {
-  const rest: Record<string, unknown> = { ...query };
-  delete rest.oauth_error;
-  delete rest.access_token;
-  delete rest.refresh_token;
-  delete rest.token_type;
-  return resolveRedirectTarget(rest as LocationQuery);
-}
-
-async function tryConsumeOAuthCallback() {
-  const q = route.query;
-  const oauthError = q.oauth_error as string | undefined;
-  const access = q.access_token as string | undefined;
-  const oauthSession = q.oauth === "1";
-
-  if (!oauthError && !access && !oauthSession) return;
-
-  // 弹窗授权：在弹窗内完成会话恢复，然后通知 opener；不把弹窗导航到后台首页。
-  const isOAuthPopup = Boolean(window.opener && window.opener !== window && !window.opener.closed);
-  if (isOAuthPopup) {
-    const notify = (type: "fa-oauth-success" | "fa-oauth-error", message?: string) => {
-      const payload = { type, message, at: Date.now() };
-      try {
-        localStorage.setItem(OAUTH_RESULT_KEY, JSON.stringify(payload));
-      } catch {
-        // localStorage 不可用时仍尝试 postMessage
-      }
-      try {
-        window.opener?.postMessage(payload, window.location.origin);
-      } catch {
-        // opener 可能已关闭或跨域被隔离；忽略即可
-      }
-    };
-    if (oauthError) {
-      notify("fa-oauth-error", decodeURIComponent(oauthError));
-      window.close();
-      return;
-    }
-    try {
-      await userStore.refreshTokenFn();
-      await userStore.getUserInfo();
-      await configStore.getConfig(true);
-      userStore.setLoginStatus(true);
-      notify("fa-oauth-success");
-    } catch (error) {
-      console.error("[Login] OAuth popup callback:", error);
-      notify("fa-oauth-error", t("login.oauthLoginFailed"));
-    }
-    window.close();
-    return;
-  }
-
-  const rest: Record<string, unknown> = { ...q };
-  delete rest.oauth_error;
-  delete rest.access_token;
-  delete rest.refresh_token;
-  delete rest.token_type;
-  delete rest.oauth;
-
-  if (oauthError) {
-    ElMessage.error(decodeURIComponent(oauthError));
-    await router.replace({ path: route.path, query: rest as LocationQuery });
-    return;
-  }
-
-  if (oauthSession) {
-    try {
-      await userStore.refreshTokenFn();
-      await userStore.getUserInfo();
-      await configStore.getConfig(true);
-      userStore.setLoginStatus(true);
-      ElNotification({
-        title: t("login.oauthNoticeTitle"),
-        message: t("login.oauthLoginSuccess"),
-        type: "success",
-      });
-      await router.replace(oauthRedirectTarget(rest as Record<string, unknown>));
-      if (settingStore.showGuide) {
-        appStore.showGuide(true);
-      }
-    } catch (error) {
-      console.error("[Login] OAuth session:", error);
-      ElMessage.error(t("login.oauthLoginFailed"));
-      await router.replace({ path: route.path, query: rest as LocationQuery });
-    }
-    return;
-  }
-
-  if (access) {
-    try {
-      // refresh token 由后端写入 HttpOnly Cookie，URL 不再携带
-      Auth.setTokens(access, undefined, true);
-      userStore.setToken(access, "");
-      userStore.setLoginStatus(true);
-      ElNotification({
-        title: t("login.oauthNoticeTitle"),
-        message: t("login.oauthLoginSuccess"),
-        type: "success",
-      });
-      await router.replace(oauthRedirectTarget(rest as Record<string, unknown>));
-      if (settingStore.showGuide) {
-        appStore.showGuide(true);
-      }
-    } catch (error) {
-      console.error("[Login] OAuth callback:", error);
-      ElMessage.error(t("login.oauthLoginFailed"));
-      await router.replace({ path: route.path, query: rest as LocationQuery });
-    }
-  }
 }
 
 const dragVerifyTextColor = computed(() =>
@@ -494,7 +200,6 @@ watch(locale, () => {
 
 watch(authPanel, (panel) => {
   if (panel !== "login") return;
-  if (loginFlowMode.value !== "account") return;
   getCaptcha();
   accountFormRef.value?.resetDragVerify?.();
   isPassing.value = false;
@@ -539,63 +244,15 @@ const isPassing = ref(false);
 const isClickPass = ref(false);
 
 const accountFormRef = ref<InstanceType<typeof FaLoginAccountForm> | null>(null);
-const registerPanelRef = ref<InstanceType<typeof FaLoginRegisterPanel> | null>(null);
 const forgetPanelRef = ref<InstanceType<typeof FaLoginForgetPanel> | null>(null);
 
 const loading = ref(false);
-const registerLoading = ref(false);
 const forgetLoading = ref(false);
 const codeLoading = ref(true);
-
-const registerAgreementRead = ref(false);
-
-const registerForm = reactive<RegisterForm>({
-  username: "",
-  name: "",
-  password: "",
-  confirmPassword: "",
-});
 
 const forgetForm = reactive<ForgetPasswordForm>({
   username: "",
 });
-
-const validateRegisterPassword = (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-  if (!value) {
-    callback(new Error(t("login.message.password.required")));
-    return;
-  }
-  if (registerForm.confirmPassword) {
-    registerPanelRef.value?.validateField?.("confirmPassword");
-  }
-  callback();
-};
-
-const validateRegisterConfirm = (_rule: unknown, value: string, callback: (e?: Error) => void) => {
-  if (!value) {
-    callback(new Error(t("login.message.password.required")));
-    return;
-  }
-  if (value !== registerForm.password) {
-    callback(new Error(t("login.message.password.inconformity")));
-    return;
-  }
-  callback();
-};
-
-const registerRules = computed<FormRules<RegisterForm>>(() => ({
-  username: [{ required: true, message: t("login.message.username.required"), trigger: "blur" }],
-  name: [{ required: true, message: "请输入昵称", trigger: "blur" }],
-  password: [
-    { required: true, validator: validateRegisterPassword, trigger: "blur" },
-    { min: 6, message: t("login.message.password.min"), trigger: "blur" },
-  ],
-  confirmPassword: [
-    { required: true, message: t("login.message.password.required"), trigger: "blur" },
-    { min: 6, message: t("login.message.password.min"), trigger: "blur" },
-    { validator: validateRegisterConfirm, trigger: "blur" },
-  ],
-}));
 
 const forgetRules = computed<FormRules<ForgetPasswordForm>>(() => ({
   username: [{ required: true, message: t("login.message.username.required"), trigger: "blur" }],
@@ -752,9 +409,6 @@ onMounted(async () => {
   const configPromise = configStore.getConfig(true);
   getCaptcha();
   await configPromise;
-  window.addEventListener("message", handleOAuthMessage);
-  window.addEventListener("storage", handleOAuthStorage);
-  await tryConsumeOAuthCallback();
   if (userStore.isLogin) {
     await router.replace(resolveRedirectTarget(route.query));
     return;
@@ -762,21 +416,18 @@ onMounted(async () => {
 });
 
 onActivated(() => {
-  if (authPanel.value !== "login" || loginFlowMode.value !== "account") return;
+  if (authPanel.value !== "login") return;
   getCaptcha();
 });
 
 onBeforeUnmount(() => {
   clearCaptchaRetry();
   captchaRequestSeq.value++;
-  window.removeEventListener("message", handleOAuthMessage);
-  window.removeEventListener("storage", handleOAuthStorage);
-  closeOAuthPopup();
 });
 
 function retryCaptchaWhenVisible() {
   if (document.visibilityState !== "visible") return;
-  if (authPanel.value !== "login" || loginFlowMode.value !== "account") return;
+  if (authPanel.value !== "login") return;
   getCaptcha();
 }
 
@@ -793,7 +444,7 @@ onBeforeUnmount(() => {
 watch(
   () => route.fullPath,
   () => {
-    if (authPanel.value !== "login" || loginFlowMode.value !== "account") return;
+    if (authPanel.value !== "login") return;
     getCaptcha();
   }
 );
@@ -833,34 +484,6 @@ const handleSubmit = async () => {
     loading.value = false;
   }
 };
-
-async function submitRegister() {
-  if (registerLoading.value) return;
-  if (!registerAgreementRead.value) {
-    ElMessage.warning(t("login.message.agree.required"));
-    return;
-  }
-  if (!registerPanelRef.value) return;
-  registerLoading.value = true;
-  try {
-    await registerPanelRef.value.validate?.();
-    await UserAPI.register(registerForm);
-    // 注册成功后自动填充登录表单并提交
-    loginForm.username = registerForm.username;
-    loginForm.password = registerForm.password;
-    registerForm.username = "";
-    registerForm.password = "";
-    registerForm.confirmPassword = "";
-    registerForm.name = "";
-    registerAgreementRead.value = false;
-    setAuthPanel("login");
-    await handleSubmit();
-  } catch (error) {
-    console.error("[Login] register:", error);
-  } finally {
-    registerLoading.value = false;
-  }
-}
 
 async function submitForget() {
   if (forgetLoading.value || !forgetPanelRef.value) return;

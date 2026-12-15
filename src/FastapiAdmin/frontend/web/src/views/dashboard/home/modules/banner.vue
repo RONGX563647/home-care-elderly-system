@@ -14,9 +14,9 @@
     </div>
 
     <div class="home-banner__copy">
-      <p class="home-banner__eyebrow">WELCOME BACK · FASTAPIADMIN</p>
+      <p class="home-banner__eyebrow">居家养老智慧服务管理平台</p>
       <h2 class="home-banner__title">{{ timefix }}，{{ currentUser.name }}</h2>
-      <p class="home-banner__subtitle">欢迎回来，这里汇总了需要关注的公告与登录动态。</p>
+      <p class="home-banner__subtitle">今日重点：工单派发、服务留痕与预警处置一屏掌握。</p>
 
       <div class="home-banner__identity">
         <ElAvatar v-if="currentUser.avatar" :size="34" :src="currentUser.avatar" />
@@ -30,13 +30,13 @@
       </div>
 
       <div class="home-banner__actions">
-        <button type="button" class="home-banner__action is-primary" @click="openOfficial">
-          进入官网
-          <FaSvgIcon icon="ri:external-link-line" />
+        <button type="button" class="home-banner__action is-primary" @click="goWorkbench">
+          进入总览工作台
+          <FaSvgIcon icon="ri:dashboard-2-line" />
         </button>
-        <button type="button" class="home-banner__action is-ghost" @click="openMiniProgram">
-          访问小程序
-          <FaSvgIcon icon="ri:smartphone-line" />
+        <button type="button" class="home-banner__action is-ghost" @click="goOrders">
+          查看今日工单
+          <FaSvgIcon icon="ri:file-list-3-line" />
         </button>
       </div>
     </div>
@@ -45,12 +45,14 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useRouter } from "vue-router";
 import { useUserStore } from "@stores";
-import { greetings, WEB_LINKS } from "@utils";
+import { greetings } from "@utils";
 
 defineOptions({ name: "HomeBanner" });
 
 const userStore = useUserStore();
+const router = useRouter();
 
 const userInfo = computed(() => userStore.basicInfo);
 const timefix = greetings().replace(/[!！]$/, "");
@@ -70,12 +72,12 @@ const meteors = Array.from({ length: 12 }, (_, index) => ({
   duration: 4.8 + (index % 4) * 0.7,
 }));
 
-function openOfficial() {
-  window.open(WEB_LINKS.INTRODUCE, "_blank", "noopener,noreferrer");
+function goWorkbench() {
+  router.push("/ylms/dashboard");
 }
 
-function openMiniProgram() {
-  window.open(WEB_LINKS.APP, "_blank", "noopener,noreferrer");
+function goOrders() {
+  router.push("/ylms/orders");
 }
 </script>
 

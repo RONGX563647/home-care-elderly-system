@@ -26,10 +26,10 @@
       </p>
 
       <div class="login-proof" aria-label="核心能力">
-        <span><FaSvgIcon icon="ri:git-branch-line" />流程编排</span>
-        <span><FaSvgIcon icon="ri:sparkling-line" />AI 代码生成</span>
-        <span><FaSvgIcon icon="ri:smartphone-line" />三端同源</span>
-        <span><FaSvgIcon icon="ri:shield-check-line" />RBAC</span>
+        <span><FaSvgIcon icon="ri:calendar-check-line" />工单调度</span>
+        <span><FaSvgIcon icon="ri:file-list-3-line" />服务留痕</span>
+        <span><FaSvgIcon icon="ri:money-cny-circle-line" />补贴结算</span>
+        <span><FaSvgIcon icon="ri:shield-user-line" />监管审计</span>
       </div>
     </div>
 
@@ -99,7 +99,7 @@
 
 <script setup lang="ts">
 import AppConfig from "@/config";
-import loginIcon from "@fa_imgs/background.svg";
+import loginIcon from "@fa_imgs/eldercare-login.svg";
 import { useConfigStore } from "@stores";
 import { themeAnimation, normalizeBrandName } from "@utils";
 
@@ -123,9 +123,9 @@ const webLogoSrc = computed(
   () => configStore.configData.logo_url?.config_value?.trim() || undefined
 );
 
+/** 后端未配置 sys_name 时回落到本系统名称（normalizeBrandName 空值会返回框架默认名） */
 const siteTitle = computed(
-  () =>
-    normalizeBrandName(configStore.configData.sys_name?.config_value) || AppConfig.systemInfo.name
+  () => normalizeBrandName(configStore.configData.sys_name?.config_value || AppConfig.systemInfo.name)
 );
 
 const DEFAULT_APP_VERSION = "3.0.0";
@@ -219,7 +219,8 @@ $bg-mix-light-7: color-mix(in srgb, $primary-light-7 80%, $main-bg);
     position: absolute;
     inset: 0 0 10.5%;
     z-index: 10;
-    width: 40%;
+    width: 62%;
+    max-width: 460px;
     margin: auto;
     animation: slideInLeft 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
   }

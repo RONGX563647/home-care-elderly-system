@@ -93,7 +93,7 @@ const MESSAGE_TONE: Record<string, string> = {
     <view v-if="isElder" class="yl-page yl-page--elder">
       <view class="yl-head">
         <view class="min-w-0 flex-1">
-          <view class="yl-hi" style="font-size: 20px">
+          <view class="yl-hi">
             补贴查询
           </view>
           <view class="yl-sub">
@@ -167,7 +167,7 @@ const MESSAGE_TONE: Record<string, string> = {
     <view v-else-if="isFamily" class="yl-page yl-page--family">
       <view class="yl-head">
         <view class="min-w-0 flex-1">
-          <view class="yl-hi" style="font-size: 20px">
+          <view class="yl-hi">
             消息
           </view>
           <view class="yl-sub">

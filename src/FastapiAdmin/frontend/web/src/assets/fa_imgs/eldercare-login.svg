@@ -1,0 +1,59 @@
+<svg viewBox="0 0 420 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="居家养老服务">
+  <defs>
+    <linearGradient id="yl-care-brand" x1="70" y1="40" x2="350" y2="280" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F6BFF"/>
+      <stop offset="1" stop-color="#6D5BFF"/>
+    </linearGradient>
+    <linearGradient id="yl-care-soft" x1="60" y1="60" x2="360" y2="300" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#DCE2FF"/>
+      <stop offset="1" stop-color="#EEF1FF"/>
+    </linearGradient>
+    <linearGradient id="yl-care-warm" x1="200" y1="120" x2="320" y2="300" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE4D6"/>
+      <stop offset="1" stop-color="#FFD2BF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 背景圆与地面 -->
+  <circle cx="210" cy="150" r="132" fill="url(#yl-care-soft)"/>
+  <ellipse cx="210" cy="286" rx="150" ry="16" fill="#E7ECFB"/>
+
+  <!-- 房屋：象征居家 -->
+  <path d="M118 178 L210 108 L302 178 V268 H118 Z" fill="#FFFFFF" stroke="#C3CDFF" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M100 186 L210 100 L320 186" stroke="url(#yl-care-brand)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="188" y="204" width="44" height="64" rx="8" fill="url(#yl-care-brand)" opacity="0.9"/>
+  <circle cx="222" cy="238" r="3" fill="#FFFFFF"/>
+
+  <!-- 窗：屋内亮灯 -->
+  <rect x="140" y="196" width="34" height="30" rx="5" fill="#FFF4E0" stroke="#E2C9A2" stroke-width="3"/>
+  <rect x="246" y="196" width="34" height="30" rx="5" fill="#FFF4E0" stroke="#E2C9A2" stroke-width="3"/>
+
+  <!-- 爱心：服务与关怀 -->
+  <path d="M210 92
+           C204 78 186 76 178 88
+           C170 100 178 112 210 134
+           C242 112 250 100 242 88
+           C234 76 216 78 210 92 Z"
+        fill="url(#yl-care-brand)"/>
+
+  <!-- 老人与护理员头像（简化剪影） -->
+  <g>
+    <circle cx="132" cy="258" r="16" fill="#FFE4D6"/>
+    <circle cx="132" cy="252" r="9" fill="#C2410C" opacity="0.55"/>
+    <path d="M112 286 C112 272 122 266 132 266 C142 266 152 272 152 286 Z" fill="#4F6BFF" opacity="0.85"/>
+  </g>
+  <g>
+    <circle cx="292" cy="258" r="16" fill="#FFFFFF" stroke="#C3CDFF" stroke-width="3"/>
+    <circle cx="292" cy="252" r="9" fill="#6D5BFF" opacity="0.5"/>
+    <path d="M272 286 C272 272 282 266 292 266 C302 266 312 272 312 286 Z" fill="#6D5BFF" opacity="0.7"/>
+  </g>
+
+  <!-- 连接线条：服务上门 -->
+  <path d="M150 272 C186 250 234 250 270 272" stroke="#A5B3FF" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/>
+
+  <!-- 装饰点 -->
+  <circle cx="92" cy="96" r="7" fill="#A5B3FF"/>
+  <circle cx="344" cy="120" r="10" fill="#FFE4D6"/>
+  <circle cx="352" cy="226" r="6" fill="#A5B3FF" opacity="0.75"/>
+  <circle cx="74" cy="214" r="5" fill="#C2410C" opacity="0.35"/>
+</svg>
