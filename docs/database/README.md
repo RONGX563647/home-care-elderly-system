@@ -973,6 +973,17 @@ pytest tests/eldercare/test_data_integrity_mysql.py -v
 
 这个测试文件会先 `DROP DATABASE` 再从零建库、灌数据，然后解析 `03_verify.sql` 的每一条检查并断言返回 0。它同时验证了三件事：DDL 能加载、数据能灌入、约束确实成立。
 
+> **用 SQL 脚本建库时，后端必须设 `AUTO_MIGRATE = False`。** dev 环境启动会按
+> 「ORM 模型 vs 物理库」做一次 autogenerate。ORM 用 `index=True` 生成的索引名是
+> `ix_t_address_elder_id`，而 `01_schema.sql` 手写的是 `uk_address_elder` /
+> `idx_address_*`，两边对不上，于是自动迁移会尝试 `DROP INDEX uk_address_elder`
+> 再建同义的新索引——这条索引正被外键引用，MySQL 直接报
+> `1553 Cannot drop index 'uk_address_elder': needed in a foreign key constraint`，
+> 整个 lifespan 启动失败。同理它还会把 DDL 的
+> `DEFAULT CURRENT_TIMESTAMP(3)` / `ON UPDATE` 全部 `server_default=None` 抹掉。
+> 这不是 bug 而是两套建库方式的差异：ORM 建库（空库自举）走自动迁移，手写 DDL
+> 建库则应以 DDL 为准。
+
 ### 12.4 验证结果
 
 | 检查项 | 结果 |
@@ -982,6 +993,7 @@ pytest tests/eldercare/test_data_integrity_mysql.py -v
 | V01—V42 | **全部返回 0** |
 | 分区裁剪 | `EXPLAIN` 显示 `partitions = p202601` |
 | ORM 与物理库列对比 | 21 张表 296 字段，**逐列逐序完全一致** |
+| 后端直连真库 | 登录成功；`/stats/overview` 老人 160 / 工单 220；区间过滤 220 → 62 → 0，单端点 400 |
 | 行为测试 | 846 个测试（默认 SQLite 层 835 通过、11 跳过；11 条仅 MySQL 用例加 `ELDERCARE_MYSQL=1` 后运行） |
 
 ---

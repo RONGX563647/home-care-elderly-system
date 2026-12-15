@@ -88,7 +88,7 @@ class InitializeData:
             logger.info("✅ 数据库迁移已应用（alembic upgrade head）")
 
         # dev 环境：模型有变更时自动生成迁移文件（无变更时 env.py 的 process_revision_directives 会拦截，不产出文件）
-        if settings.ENVIRONMENT == EnvironmentEnum.DEV:
+        if settings.ENVIRONMENT == EnvironmentEnum.DEV and settings.AUTO_MIGRATE:
             autogen = await asyncio.to_thread(InitializeData.__autogen_migration, alembic_cfg)
             if autogen:
                 # 生成了新的迁移文件，应用之
@@ -97,6 +97,8 @@ class InitializeData:
             elif autogen is False:
                 # 仅"无模型变更"才打此日志；失败/拦截（None）已由 warning/error 说明，不再输出易误导的 info
                 logger.info("✅ dev 环境自动迁移检查完成（模型无变更）")
+        elif settings.ENVIRONMENT == EnvironmentEnum.DEV:
+            logger.info("⏭️ AUTO_MIGRATE=False：跳过 dev 自动迁移比对（库结构以 sql/01_schema.sql 为准）")
 
     @staticmethod
     async def __clear_unresolvable_alembic_version(alembic_cfg) -> None:

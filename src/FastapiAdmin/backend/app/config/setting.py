@@ -137,6 +137,11 @@ class Settings(BaseSettings):
     DATABASE_USER: str = "root"
     DATABASE_PASSWORD: str = ""
     DATABASE_NAME: str = "fastapiadmin"
+    # dev 启动时按「模型 vs 库」自动生成并应用迁移。用 sql/01_schema.sql 这类
+    # 手写 DDL 建库的项目必须关掉：ORM 的 index=True 生成 ix_t_* 索引名，DDL 用的是
+    # uk_*/idx_*，自动比对会尝试删旧建新（uk_address_elder 被外键依赖，报 1553
+    # Cannot drop index），还会把 DDL 的 DEFAULT CURRENT_TIMESTAMP(3) 全部抹掉。
+    AUTO_MIGRATE: bool = True
 
     # ================================================= #
     # ******************** Redis配置 ******************* #

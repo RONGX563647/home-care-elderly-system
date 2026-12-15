@@ -76,6 +76,11 @@ DATABASE_PORT = 3306
 DATABASE_NAME = ylms
 DATABASE_USER = root
 DATABASE_PASSWORD = <你的口令>
+# 库结构由 sql/01_schema.sql 建，索引名按 uk_*/idx_* 手写；
+# ORM 的 index=True 会生成 ix_t_*，两者不同名，dev 自动比对会尝试删旧建新并失败
+# （1553 Cannot drop index 'uk_address_elder': needed in a foreign key constraint）。
+# 用 SQL 脚本建库时必须关掉自动迁移比对。
+AUTO_MIGRATE = False
 REDIS_HOST = 127.0.0.1
 SERVER_PORT = 8001
 DEMO_ENABLE = True             # 演示环境放开写操作
