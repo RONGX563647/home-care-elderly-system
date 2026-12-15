@@ -46,12 +46,12 @@
     </template>
     <template v-else-if="formMode" #footer>
       <div class="fa-dialog-footer" :style="'padding-right: var(--el-dialog-padding-primary)'">
-        <!-- detail 模式仅显示关闭按钮，emit close 以区分语义 -->
-        <ElButton v-if="formMode === 'detail'" type="primary" @click="emit('close')">
+        <!-- detail 模式仅显示关闭按钮，同时关闭弹窗并 emit close -->
+        <ElButton v-if="formMode === 'detail'" type="primary" @click="handleFooterClose">
           {{ confirmText || "关闭" }}
         </ElButton>
         <template v-else>
-          <ElButton type="primary" plain @click="emit('cancel')">
+          <ElButton type="primary" plain @click="handleFooterCancel">
             {{ cancelText }}
           </ElButton>
           <!-- 创建模式支持"提交并继续添加" -->
@@ -188,6 +188,18 @@ function handleHeaderClose() {
     return;
   }
   visible.value = false;
+}
+
+/** 底部「关闭」（detail）：关闭弹窗后 emit close，父组件可用 v-model 控制 */
+function handleFooterClose() {
+  handleHeaderClose();
+  emit("close");
+}
+
+/** 底部「取消」：关闭弹窗后 emit cancel，避免父组件只监听事件时弹窗卡住 */
+function handleFooterCancel() {
+  handleHeaderClose();
+  emit("cancel");
 }
 
 /** 透传除 modelValue 外的 el-dialog 属性（如 top、modal-class、append-to-body 等） */

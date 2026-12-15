@@ -21,7 +21,7 @@ export default defineUniPages({
     // 导航栏配置
     navigationBarBackgroundColor: '@navBgColor',
     navigationBarTextStyle: '@navTxtStyle',
-    navigationBarTitleText: 'FastapiAdmin',
+    navigationBarTitleText: '居家养老智慧服务',
 
     // 页面背景配置
     backgroundColor: '@bgColor',
@@ -45,10 +45,14 @@ export default defineUniPages({
     selectedColor: '@tabSelectedColor',
     backgroundColor: '@tabBgColor',
     borderStyle: '@tabBorderStyle',
+    // 固定四个 tab 页，按角色渲染不同内容（见 src/ylms/nav.ts）：
+    // index 首页/今日任务、work 工单/家人/扫码、subsidy 补贴/消息、mine 我的
     list: [{
       pagePath: 'pages/index/index',
     }, {
       pagePath: 'pages/work/index',
+    }, {
+      pagePath: 'pages/subsidy/index',
     }, {
       pagePath: 'pages/mine/index',
     }],

@@ -10,7 +10,7 @@
 import { defineManifestConfig } from '@uni-helper/vite-plugin-uni-manifest'
 
 export default defineManifestConfig({
-  'name': 'FastapiAdmin',
+  'name': '居家养老智慧服务',
   'appid': '__UNI__1208592',
   'description': 'FastapiAdmin 企业级全栈管理平台小程序',
   'versionName': '1.0.0',

@@ -1,300 +1,346 @@
-<script lang="ts" setup>
-import type { PasswordChangeForm } from '@/api/module_system/user'
-import { useI18n } from 'vue-i18n'
-import { formatMessage } from '@/locales/format'
-import UserAPI from '@/api/module_system/user'
-import { useGlobalDialog } from '@/composables/useGlobalDialog'
-import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
-import { useShare } from '@/composables/useShare'
-import { useTabbarActive } from '@/composables/useTabbarActive'
-import { useTicketStats } from '@/composables/useTicketStats'
-import { useUserStore } from '@/store/userStore'
-
-const { t } = useI18n()
-
-const userStore = useUserStore()
-const userInfo = computed(() => userStore.userInfo)
-const identityText = computed(() => {
-  const username = userInfo.value?.username ? `@${userInfo.value.username}` : ''
-  const role = userInfo.value?.roles?.map(item => item.name).filter(Boolean).join(', ')
-  return [username, role].filter(Boolean).join(' · ') || t('mine.roleFallback')
-})
-
-useShare(() => ({
-  title: formatMessage(t, 'mine.shareTitle', { name: userInfo.value?.name || t('common.admin') }),
-  path: '/pages/index/index',
-}))
+<script setup lang="ts">
+/**
+ * 第四个 tab 页（按角色渲染）
+ * - 老人端：我的（档案、大字版 / 语音 / 家属代办、设备、联系人、隐私、评估、帮助、电话下单）
+ * - 家属端：我的（授权管理、代办记录、通知设置、帮助中心）
+ * - 护理员端：我的（证书、结算、排班、服务规范、培训）
+ *
+ * 对应 NFR-04 适老化、FR-15 授权与额度、FR-18 服务过程留痕。
+ */
+import {
+  abilityText,
+  currentElder,
+  mobile,
+  persist,
+  resetDemoData,
+  ui,
+} from '@/ylms'
+import { EQUIPMENTS, ROLE_TITLE } from '@/ylms/demo'
+import { useYlmsNavTitle } from '@/ylms/useYlmsNavTitle'
 
 definePage({
   name: 'mine',
   layout: 'tabbar',
   style: { navigationBarTitleText: '我的' },
 })
-useI18nNavTitle('mine.navTitle')
 
-const router = useRouter()
+const role = computed(() => mobile.role)
+const isElder = computed(() => role.value === 'elder')
+const isFamily = computed(() => role.value === 'family')
+const isWorker = computed(() => role.value === 'worker')
 
-function navigateTo(name: string) {
-  router.push({ name })
-}
+useYlmsNavTitle(() => (isElder.value ? '我的' : isFamily.value ? '家属端 · 我的' : '护理员端 · 我的'))
 
-const globalDialog = useGlobalDialog()
-
-function handleLogout() {
-  globalDialog.confirm({
-    title: t('common.title'),
-    msg: t('mine.logoutMsg'),
-    confirmButtonText: t('mine.logoutConfirm'),
-    success: (res) => {
-      if (res.action === 'confirm')
-        userStore.logout()
-    },
-  })
-}
-
-/** 工单统计（共享缓存，与 work 页面复用，30秒内不重复请求） */
-const { pendingTickets, processingTickets, doneTickets, loadTicketStats } = useTicketStats()
-
-useTabbarActive('pages/mine/index', 'mine', loadTicketStats)
-
-const settingsList = [
-  { titleKey: 'common.profile', name: 'profile' },
-  { titleKey: 'mine.changePassword', name: 'account', dialog: true },
-  { titleKey: 'common.aboutUs', name: 'about' },
-]
-
-const quickLinks = [
-  { titleKey: 'common.nav.notices', name: 'work-notices', icon: 'notification', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
-  { titleKey: 'common.nav.tickets', name: 'work-tickets', icon: 'message', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
-  { titleKey: 'common.nav.aiChat', name: 'work-chat', icon: 'interaction', color: 'var(--fa-icon-blue)', soft: 'fa-soft' },
-  { titleKey: 'common.nav.aiModels', name: 'work-ai-models', icon: 'robot', color: 'var(--fa-icon-violet)', soft: 'fa-soft-violet' },
-]
-
-/** 修改密码弹窗（内嵌于「我的」页，免跳转） */
 const toast = useToast()
-const showPasswordDialog = ref(false)
-const submitting = ref(false)
-const passwordForm = reactive<PasswordChangeForm>({
-  old_password: '',
-  new_password: '',
-  confirm_password: '',
-})
+const elder = computed(() => currentElder())
 
-function openPasswordDialog() {
-  passwordForm.old_password = ''
-  passwordForm.new_password = ''
-  passwordForm.confirm_password = ''
-  showPasswordDialog.value = true
+function toggleBig() {
+  mobile.bigMode = !mobile.bigMode
+  persist()
+  toast.success(mobile.bigMode ? '已切换到大字版' : '已切换标准字号')
 }
 
-/** 提交修改密码：字段级校验 + 调用后端接口 */
-async function handleSubmitPassword() {
-  if (!passwordForm.old_password) {
-    toast.warning(t('account.oldRequired'))
-    return
-  }
-  if (!passwordForm.new_password) {
-    toast.warning(t('common.form.newPasswordRequired'))
-    return
-  }
-  if (passwordForm.new_password.length < 6) {
-    toast.warning(t('account.newLength'))
-    return
-  }
-  if (!passwordForm.confirm_password) {
-    toast.warning(t('common.form.confirmNewRequired'))
-    return
-  }
-  if (passwordForm.confirm_password !== passwordForm.new_password) {
-    toast.warning(t('common.form.mismatch'))
-    return
-  }
+function toggleVoice() {
+  mobile.voice = !mobile.voice
+  persist()
+  toast.success(mobile.voice ? '语音提示已开启' : '语音提示已关闭')
+}
 
-  submitting.value = true
-  try {
-    await UserAPI.changeCurrentUserPassword({
-      old_password: passwordForm.old_password,
-      new_password: passwordForm.new_password,
-      confirm_password: passwordForm.confirm_password,
-    })
-    toast.success(t('account.success'))
-    showPasswordDialog.value = false
-  }
-  catch {
-    // http 层已统一错误提示
-  }
-  finally {
-    submitting.value = false
-  }
+const elderOthers = [
+  { key: 'contacts', title: '紧急联系人', sub: '3 位 · 可独立于监护人设置' },
+  { key: 'privacy', title: '隐私与授权', sub: '健康信息、位置信息授权状态' },
+  { key: 'assess', title: '评估记录', sub: '最近一次 2026-06-18 · 下次复评 12-18' },
+  { key: 'help', title: '帮助与教学', sub: '电话下单 / 子女代办 图文指引' },
+]
+
+function openInfo(key: string) {
+  ui.infoKey = key
+}
+
+const familyOthers = [
+  { key: 'auth', title: '授权管理', sub: `4 项代办授权 · 有效期至 2027-12-14` },
+  { key: 'record', title: '代办记录', sub: '本月代下单 2 次 · 代付 1 笔' },
+  { key: 'notify', title: '通知设置', sub: '告警电话 + 微信推送' },
+  { key: 'help', title: '帮助中心', sub: '如何协助老人使用服务' },
+]
+
+const workerOthers = [
+  { key: 'cert', title: '我的证书', sub: '养老护理员四级 · 健康证有效' },
+  { key: 'settle', title: '结算记录', sub: '本月已结算 ¥4,280.00' },
+  { key: 'schedule', title: '排班与请假', sub: '本周 5 天 · 周三休息' },
+  { key: 'rule', title: '服务规范', sub: '签到签退、照片留痕、隐私要求' },
+  { key: 'train', title: '培训中心', sub: '适老化沟通 · 压疮护理' },
+]
+
+const WORKER_STATS = [
+  { label: '本月完成', value: '38', tone: 'main' },
+  { label: '准时率', value: '96.1%', tone: 'green' },
+  { label: '平均评分', value: '4.9', tone: 'amber' },
+]
+
+const onlineDevices = computed(() => EQUIPMENTS.filter(d => d.online).length)
+
+function switchRole() {
+  ui.roleSwitch = true
+}
+
+function resetData() {
+  resetDemoData()
+  toast.success('示范数据已重置')
+  setTimeout(() => {
+    uni.reLaunch({ url: '/pages/index/index' })
+  }, 200)
 }
 </script>
 
 <template>
-  <view class="tabbar-wraper py-3">
-    <!-- 用户信息卡（品牌渐变 + 极光装饰圆环，与工作台一致） -->
-    <view class="user-info-card mx-4 mb-6 flex items-center gap-4 rounded-4 px-5 py-6">
-      <wd-avatar
-        size="64px"
-        round
-        :src="userInfo?.avatar || ''"
-        icon="user"
-      />
-      <view class="min-w-0 flex-1">
-        <view class="text-4 text-white font-bold">
-          {{ userInfo?.name || t('common.admin') }}
-        </view>
-        <view class="mt-1 truncate text-3" style="color: rgba(255, 255, 255, 0.9);">
-          {{ identityText }}
+  <view class="page-wraper tabbar-wraper yl-screen" :class="{ 'yl-big': isElder && mobile.bigMode }">
+    <!-- ================= 老人端 ================= -->
+    <view v-if="isElder" class="yl-page yl-page--elder">
+      <view class="yl-head">
+        <view class="min-w-0 flex-1">
+          <view class="yl-hi" style="font-size: 20px">
+            我的
+          </view>
         </view>
       </view>
-      <!-- 设置入口（纯 icon，打开设置页：内含主题设置） -->
-      <view
-        class="relative z-10 h-11 w-11 flex shrink-0 items-center justify-center rounded-full active:opacity-70"
-        hover-class="none"
-        aria-role="button"
-        :aria-label="t('common.settings')"
-        @click="navigateTo('setting')"
-      >
-        <wd-icon name="settings" size="20px" color="rgba(255, 255, 255, 0.9)" />
+
+      <view class="yl-card yl-mb14">
+        <view class="yl-profile">
+          <view class="yl-avatar yl-avatar--warm">
+            {{ elder.name.slice(0, 1) }}
+          </view>
+          <view class="min-w-0 flex-1">
+            <view class="yl-item__t mb-0">
+              <text>{{ elder.name }}</text>
+              <YlPill :text="abilityText(elder.ability)" tone="warning" />
+            </view>
+            <view class="yl-faint mt-1">
+              {{ elder.age }} 岁 · {{ elder.living }} · 档案 {{ elder.id.slice(-6) }}
+            </view>
+          </view>
+          <view class="yl-btn yl-btn--soft yl-btn--sm" @click="openInfo('profile')">
+            档案
+          </view>
+        </view>
       </view>
-    </view>
 
-    <!-- 工单统计 -->
-    <view class="mx-4 mb-6">
-      <wd-row :gutter="12">
-        <wd-col :span="8">
-          <view class="wot-bg-filled-oppo rounded-4 p-4 text-center active:opacity-70" aria-role="button" :aria-label="t('mine.pendingTickets')" @click="navigateTo('work-tickets')">
-            <view class="fa-text-warning text-5 font-bold">
-              {{ pendingTickets ?? '-' }}
+      <!-- 服务设置 -->
+      <view class="yl-sec">
+        <text class="yl-sec__title">服务设置</text>
+      </view>
+      <view class="yl-list">
+        <view class="yl-item yl-row yl-row--between">
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              大字版
             </view>
-            <view class="wot-text-text-secondary mt-1 text-3">
-              {{ t('mine.pendingTickets') }}
-            </view>
-          </view>
-        </wd-col>
-        <wd-col :span="8">
-          <view class="wot-bg-filled-oppo rounded-4 p-4 text-center active:opacity-70" aria-role="button" :aria-label="t('mine.processingTickets')" @click="navigateTo('work-tickets')">
-            <view class="fa-text-info text-5 font-bold">
-              {{ processingTickets ?? '-' }}
-            </view>
-            <view class="wot-text-text-secondary mt-1 text-3">
-              {{ t('mine.processingTickets') }}
+            <view class="yl-faint">
+              正文字号 ≥14px，按钮 ≥44px
             </view>
           </view>
-        </wd-col>
-        <wd-col :span="8">
-          <view class="wot-bg-filled-oppo rounded-4 p-4 text-center active:opacity-70" aria-role="button" :aria-label="t('mine.doneTickets')" @click="navigateTo('work-tickets')">
-            <view class="fa-text-success text-5 font-bold">
-              {{ doneTickets ?? '-' }}
+          <wd-switch :model-value="mobile.bigMode" size="22px" @change="toggleBig" />
+        </view>
+        <view class="yl-item yl-row yl-row--between">
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              语音提示
             </view>
-            <view class="wot-text-text-secondary mt-1 text-3">
-              {{ t('mine.doneTickets') }}
+            <view class="yl-faint">
+              操作结果将被朗读
             </view>
           </view>
-        </wd-col>
-      </wd-row>
-    </view>
+          <wd-switch :model-value="mobile.voice" size="22px" @change="toggleVoice" />
+        </view>
+        <view class="yl-item yl-row yl-row--between">
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              家属代办
+            </view>
+            <view class="yl-faint">
+              已授权 王小军（长子）
+            </view>
+          </view>
+          <wd-switch :model-value="mobile.familyMode" size="22px" @change="ui.authorize = true" />
+        </view>
+      </view>
 
-    <!-- 快捷入口 -->
-    <view class="wot-bg-filled-oppo mx-4 mb-6 rounded-4 p-3">
-      <wd-grid :column="4" :border="false" clickable>
-        <wd-grid-item
-          v-for="item in quickLinks"
-          :key="item.name"
-          @click="navigateTo(item.name)"
+      <!-- 我的设备 -->
+      <view class="yl-sec">
+        <text class="yl-sec__title">我的设备</text>
+        <text class="yl-sec__link is-primary" @click="openInfo('devices')">
+          管理 ›
+        </text>
+      </view>
+      <view class="yl-list">
+        <view v-for="(d, i) in EQUIPMENTS.filter(x => x.online)" :key="i" class="yl-item yl-row yl-row--between">
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              {{ d.name }}
+            </view>
+            <view class="yl-faint">
+              {{ d.desc }}
+            </view>
+          </view>
+          <YlPill text="在线" tone="success" />
+        </view>
+      </view>
+      <view class="yl-faint yl-mt8">
+        共 {{ EQUIPMENTS.length }} 台设备，{{ onlineDevices }} 台在线
+      </view>
+
+      <!-- 其他 -->
+      <view class="yl-sec">
+        <text class="yl-sec__title">其他</text>
+      </view>
+      <view class="yl-list">
+        <view
+          v-for="item in elderOthers" :key="item.key" class="yl-item yl-row yl-row--between"
+          @click="openInfo(item.key)"
         >
-          <view
-            class="h-11 w-11 flex items-center justify-center rounded-xl"
-            :class="item.soft"
-          >
-            <wd-icon :name="item.icon" size="20px" :color="item.color" />
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              {{ item.title }}
+            </view>
+            <view class="yl-faint">
+              {{ item.sub }}
+            </view>
           </view>
-          <view class="wot-text-text-secondary mt-1 text-3">
-            {{ t(item.titleKey) }}
-          </view>
-        </wd-grid-item>
-      </wd-grid>
-    </view>
-
-    <!-- 设置列表 -->
-    <view class="mx-4 mb-6">
-      <view class="section-head section-head--flush">
-        <view class="section-head__bar" />
-        <text class="section-head__title">{{ t('common.settings') }}</text>
-      </view>
-      <wd-cell-group border custom-class="rounded-4! overflow-hidden">
-        <wd-cell
-          v-for="item in settingsList"
-          :key="item.name"
-          :title="t(item.titleKey)"
-          is-link
-          @click="item.dialog ? openPasswordDialog() : navigateTo(item.name)"
-        />
-      </wd-cell-group>
-    </view>
-
-    <!-- 退出登录 -->
-    <view class="mx-4">
-      <wd-button class="logout-btn" type="danger" plain block @click="handleLogout">
-        {{ t('mine.logout') }}
-      </wd-button>
-    </view>
-
-    <!-- 修改密码弹窗 -->
-    <wd-popup
-      v-model="showPasswordDialog"
-      position="bottom"
-      round
-      :z-index="1100"
-      custom-style="padding-bottom: env(safe-area-inset-bottom);"
-    >
-      <view class="px-4 pb-4 pt-4">
-        <view class="wot-text-text-main mb-4 text-center text-4 font-bold">
-          {{ t('account.password') }}
-        </view>
-        <wd-input
-          v-model="passwordForm.old_password"
-          :label="t('account.oldPassword')"
-          show-password
-          clearable
-          :placeholder="t('account.oldPlaceholder')"
-        />
-        <view class="h-4" />
-        <wd-input
-          v-model="passwordForm.new_password"
-          :label="t('account.newPassword')"
-          show-password
-          clearable
-          :placeholder="t('common.form.newPasswordPlaceholder')"
-        />
-        <view class="h-4" />
-        <wd-input
-          v-model="passwordForm.confirm_password"
-          :label="t('account.confirmPassword')"
-          show-password
-          clearable
-          :placeholder="t('common.form.confirmNewPlaceholder')"
-        />
-        <view class="mt-5">
-          <wd-button type="primary" block :loading="submitting" @click="handleSubmitPassword">
-            {{ t('account.submit') }}
-          </wd-button>
+          <text class="yl-faint">
+            ›
+          </text>
         </view>
       </view>
-    </wd-popup>
+
+      <view class="yl-btn yl-btn--block yl-mt16" @click="openInfo('call')">
+        📞 电话下单 / 联系服务站
+      </view>
+      <view class="yl-btn yl-btn--ghost yl-btn--block yl-mt8" @click="switchRole">
+        切换角色（演示）
+      </view>
+      <view class="yl-btn yl-btn--ghost yl-btn--block yl-mt8" @click="resetData">
+        重置示范数据
+      </view>
+    </view>
+
+    <!-- ================= 家属端 ================= -->
+    <view v-else-if="isFamily" class="yl-page yl-page--family">
+      <view class="yl-head">
+        <view class="min-w-0 flex-1">
+          <view class="yl-hi" style="font-size: 20px">
+            我的
+          </view>
+        </view>
+      </view>
+
+      <view class="yl-card yl-mb14">
+        <view class="yl-profile">
+          <view class="yl-avatar">
+            王
+          </view>
+          <view class="min-w-0 flex-1">
+            <view class="yl-item__t mb-0">
+              <text>王小军</text>
+              <YlPill text="已授权" tone="success" />
+            </view>
+            <view class="yl-faint mt-1">
+              长子 · 已实名认证 · 关联 2 位老人
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="yl-list">
+        <view
+          v-for="item in familyOthers" :key="item.key" class="yl-item yl-row yl-row--between"
+          @click="openInfo(item.key)"
+        >
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              {{ item.title }}
+            </view>
+            <view class="yl-faint">
+              {{ item.sub }}
+            </view>
+          </view>
+          <text class="yl-faint">
+            ›
+          </text>
+        </view>
+      </view>
+
+      <YlNote type="info" text="家属端不是老人端的附属，而是通过「长者模式」获得代办权限的独立客户端。" />
+      <view class="yl-btn yl-btn--ghost yl-btn--block yl-mt12" @click="switchRole">
+        切换角色（演示）
+      </view>
+      <view class="yl-btn yl-btn--ghost yl-btn--block yl-mt8" @click="resetData">
+        重置示范数据
+      </view>
+    </view>
+
+    <!-- ================= 护理员端 ================= -->
+    <view v-else class="yl-page yl-page--worker">
+      <view class="yl-wk-head">
+        <view class="yl-wk-head__h">
+          我的
+        </view>
+        <view class="yl-wk-head__p">
+          王阿姨 · 康乐家政 · 养老护理员四级
+        </view>
+      </view>
+
+      <view class="yl-card yl-mb14">
+        <view class="yl-row" style="gap: 12px">
+          <view class="yl-avatar yl-avatar--green">
+            王
+          </view>
+          <view class="min-w-0 flex-1">
+            <view class="yl-item__t mb-0">
+              <text>王阿姨</text>
+              <YlPill text="在岗" tone="success" />
+            </view>
+            <view class="yl-faint mt-1">
+              证书有效期至 2028-05-20
+            </view>
+          </view>
+        </view>
+        <view class="yl-grid3 yl-mt12">
+          <view v-for="s in WORKER_STATS" :key="s.label" class="yl-stat">
+            <text class="yl-stat__v" :style="s.tone === 'green' ? 'color: var(--yl-green)' : s.tone === 'amber' ? 'color: #d97706' : ''">{{ s.value }}</text>
+            <text class="yl-stat__l">{{ s.label }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="yl-sec">
+        <text class="yl-sec__title">我的服务</text>
+      </view>
+      <view class="yl-list">
+        <view
+          v-for="item in workerOthers" :key="item.key" class="yl-item yl-row yl-row--between"
+          @click="item.key === 'rule' || item.key === 'train' ? toast.success('内容已加载') : openInfo(item.key)"
+        >
+          <view class="yl-grow">
+            <view class="yl-item__t mb-0">
+              {{ item.title }}
+            </view>
+            <view class="yl-faint">
+              {{ item.sub }}
+            </view>
+          </view>
+          <text class="yl-faint">
+            ›
+          </text>
+        </view>
+      </view>
+
+      <YlNote type="info" text="护理员仅能读写本人名下工单，看不到费用明细，避免价格争议影响履约。" />
+      <view class="yl-btn yl-btn--ghost yl-btn--block yl-mt12" @click="switchRole">
+        切换角色（演示）
+      </view>
+      <view class="yl-btn yl-btn--ghost yl-btn--block yl-mt8" @click="resetData">
+        重置示范数据
+      </view>
+    </view>
   </view>
 </template>
-
-<style lang="scss">
-/* global logout：uni-button 自定义标签不受 scoped 样式作用域约束 */
-.wd-button.logout-btn {
-  color: var(--wot-danger-clicked) !important;
-  background: var(--wot-filled-oppo) !important;
-  border: 1px solid var(--wot-border-main) !important;
-  border-radius: var(--fa-radius-md, 12px) !important;
-}
-
-.wot-theme-dark .wd-button.logout-btn {
-  background: #191D24 !important;
-}
-</style>

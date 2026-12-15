@@ -7,6 +7,7 @@ type _LocationUrl =
   "/pages/index/index" |
   "/pages/login/index" |
   "/pages/mine/index" |
+  "/pages/subsidy/index" |
   "/pages/work/index" |
   "/pages/login/forget/index" |
   "/pages/login/register/index" |
@@ -25,7 +26,7 @@ interface NavigateToOptions {
 interface RedirectToOptions extends NavigateToOptions {}
 
 interface SwitchTabOptions {
-  url: "/pages/index/index" | "/pages/work/index" | "/pages/mine/index"
+  url: "/pages/index/index" | "/pages/work/index" | "/pages/subsidy/index" | "/pages/mine/index"
 }
 
 type ReLaunchOptions = NavigateToOptions | SwitchTabOptions;

@@ -50,7 +50,9 @@ export default ({ mode }: { mode: string }) => {
           target: env.VITE_API_BASE_URL,
           secure: false,
           changeOrigin: true,
-          // rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
+          // 后端路由直接挂载在根路径（/system、/monitor…），ROOT_PATH 仅用于文档地址，
+          // 因此代理需把前端请求前缀 /api/v1 去掉后再转发。
+          rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
         },
       },
     },

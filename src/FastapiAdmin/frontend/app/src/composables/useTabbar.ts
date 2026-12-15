@@ -17,7 +17,7 @@ export function useTabbar() {
 
   const activeTabbar = computed(() => {
     const item = tabbarItems.value.find(item => item.active)
-    return item || tabbarItems.value[0]
+    return item || tabbarItems.value[0]!
   })
 
   const getTabbarItemValue = (name: string) => {

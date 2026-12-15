@@ -2,7 +2,7 @@
   "globalStyle": {
     "navigationBarBackgroundColor": "@navBgColor",
     "navigationBarTextStyle": "@navTxtStyle",
-    "navigationBarTitleText": "FastapiAdmin",
+    "navigationBarTitleText": "居家养老智慧服务",
     "backgroundColor": "@bgColor",
     "backgroundTextStyle": "@bgTxtStyle",
     "backgroundColorTop": "@bgColorTop",
@@ -24,7 +24,7 @@
       }
     },
     // #endif
-    // #ifdef H5 || MP-WEIXIN
+    // #ifdef MP-WEIXIN
     {
       "path": "pages/index/index",
       "type": "home",
@@ -35,6 +35,15 @@
       }
     },
     // #endif
+    {
+      "path": "pages/index/index",
+      "type": "home",
+      "name": "home",
+      "layout": "tabbar",
+      "style": {
+        "navigationBarTitleText": "居家养老"
+      }
+    },
     // #ifdef APP
     {
       "path": "pages/about/index",
@@ -66,12 +75,21 @@
       }
     },
     {
+      "path": "pages/subsidy/index",
+      "type": "page",
+      "name": "subsidy",
+      "layout": "tabbar",
+      "style": {
+        "navigationBarTitleText": "补贴"
+      }
+    },
+    {
       "path": "pages/work/index",
       "type": "page",
       "name": "work",
       "layout": "tabbar",
       "style": {
-        "navigationBarTitleText": "工作台"
+        "navigationBarTitleText": "工单"
       }
     },
     {
@@ -196,6 +214,9 @@
       // #endif
       {
         "pagePath": "pages/work/index"
+      },
+      {
+        "pagePath": "pages/subsidy/index"
       },
       {
         "pagePath": "pages/mine/index"

@@ -25,8 +25,9 @@ const ParamsAPI = {
    * @returns 系统配置项列表，config_key 唯一标识
    */
   getInitConfig(): Promise<ParamsItem[]> {
+    // silent：离线演示时 configStore 已捕获并回退默认值，无需全局错误提示
     return http.Get(`${PARAM_BASE_URL}/info`, {
-      meta: { ignoreAuth: true },
+      meta: { ignoreAuth: true, silent: true },
     })
   },
 }

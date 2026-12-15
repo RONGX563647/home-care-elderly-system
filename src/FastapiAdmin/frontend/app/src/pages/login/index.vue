@@ -52,8 +52,8 @@ const brandLogo = computed(() => {
 });
 const brandTitle = computed(() => {
   const raw = configStore.configData?.sys_name?.config_value?.trim();
-  if (!raw) return "FastapiAdmin";
-  return /^fastapiadmin\s*系统$/i.test(raw) ? "FastapiAdmin" : raw;
+  if (!raw) return "居家养老智慧服务";
+  return /^fastapiadmin\s*系统$/i.test(raw) ? "居家养老智慧服务" : raw;
 });
 const brandSubtitle = computed(
   () =>

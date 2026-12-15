@@ -54,7 +54,8 @@ const AuthAPI = {
   getCaptcha(): Promise<CaptchaInfo> {
     // 添加随机参数防止缓存
     const timestamp = new Date().getTime()
-    return http.Get(`${AUTH_BASE_URL}/captcha/get?timestamp=${timestamp}`, { meta: { ignoreAuth: true, authRole: 'visitor' } })
+    // silent：离线演示（后端未启动）时由页面自行降级关闭滑块，不弹全局错误提示
+    return http.Get(`${AUTH_BASE_URL}/captcha/get?timestamp=${timestamp}`, { meta: { ignoreAuth: true, silent: true, authRole: 'visitor' } })
   },
 
   /**

@@ -38,7 +38,7 @@ import type { SystemConfig } from "@/types/config";
 const appConfig: SystemConfig = {
   // 系统信息
   systemInfo: {
-    name: "FastapiAdmin", // 系统名称
+    name: "居家养老智慧服务管理系统", // 系统名称
   },
   // 系统主题
   systemThemeStyles: {

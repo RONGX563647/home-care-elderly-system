@@ -1,0 +1,972 @@
+/* ============================================================
+   居家养老管理端 · 页面视觉语法
+   仅服务于 src/views/ylms 下的页面，统一前缀 .ylms- 避免污染全局。
+   ============================================================ */
+
+.ylms-page {
+  height: 100%;
+  min-height: 0;
+
+  .ylms-page__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-bottom: 8px;
+  }
+}
+
+/* ── 页头 ── */
+.ylms-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 18px 20px;
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(37, 99, 235, 0.1), transparent 58%),
+    radial-gradient(90% 140% at 100% 0%, rgba(13, 148, 136, 0.09), transparent 60%),
+    var(--el-bg-color);
+  border: 1px solid var(--fa-border-subtle, var(--el-border-color-lighter));
+  border-radius: 16px;
+}
+
+.ylms-head__main {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.ylms-head__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  font-size: 21px;
+  color: #fff;
+  background: linear-gradient(140deg, #2563eb, #0d9488);
+  border-radius: 13px;
+  box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.65);
+}
+
+.ylms-head__title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--el-text-color-primary);
+  letter-spacing: 0.01em;
+}
+
+.ylms-head__desc {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ── 卡片 ── */
+.ylms-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border: 1px solid var(--fa-border-subtle, var(--el-border-color-lighter));
+  border-radius: 14px;
+}
+
+.ylms-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.ylms-card__title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--el-text-color-primary);
+}
+
+.ylms-card__title::before {
+  display: inline-block;
+  width: 3px;
+  height: 13px;
+  content: "";
+  background: linear-gradient(180deg, #2563eb, #0d9488);
+  border-radius: 2px;
+}
+
+.ylms-card__extra {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-card__body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+}
+
+.ylms-card__body--flush {
+  padding: 0;
+}
+
+/* ── 指标卡 ── */
+.ylms-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  overflow: hidden;
+  background: var(--el-bg-color);
+  border: 1px solid var(--fa-border-subtle, var(--el-border-color-lighter));
+  border-radius: 14px;
+}
+
+.ylms-stat::after {
+  position: absolute;
+  top: -32px;
+  right: -20px;
+  width: 92px;
+  height: 92px;
+  content: "";
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.14), transparent 68%);
+  border-radius: 50%;
+}
+
+.ylms-stat.is-danger::after {
+  background: radial-gradient(circle, rgba(225, 29, 72, 0.18), transparent 68%);
+}
+
+.ylms-stat.is-warning::after {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.2), transparent 68%);
+}
+
+.ylms-stat.is-success::after {
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.18), transparent 68%);
+}
+
+.ylms-stat__label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-stat__value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ylms-stat__value small {
+  margin-left: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-stat__foot {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-stat__foot b {
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.ylms-stat__foot b.is-danger {
+  color: var(--el-color-danger);
+}
+
+.ylms-stat__foot b.is-warning {
+  color: var(--el-color-warning);
+}
+
+/* ── 进度排行 ── */
+.ylms-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ylms-rank__row {
+  display: grid;
+  grid-template-columns: 22px minmax(72px, 1fr) minmax(60px, 1.4fr) 44px;
+  gap: 10px;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.ylms-rank__row.is-plain {
+  grid-template-columns: minmax(72px, 1fr) minmax(60px, 1.6fr) 48px;
+}
+
+.ylms-rank__no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
+}
+
+.ylms-rank__row:nth-child(1) .ylms-rank__no {
+  color: #fff;
+  background: linear-gradient(140deg, #f59e0b, #ef4444);
+}
+
+.ylms-rank__row:nth-child(2) .ylms-rank__no {
+  color: #fff;
+  background: linear-gradient(140deg, #64748b, #94a3b8);
+}
+
+.ylms-rank__row:nth-child(3) .ylms-rank__no {
+  color: #fff;
+  background: linear-gradient(140deg, #b45309, #d97706);
+}
+
+.ylms-rank__name {
+  overflow: hidden;
+  color: var(--el-text-color-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ylms-rank__track {
+  height: 6px;
+  overflow: hidden;
+  background: var(--el-fill-color-light);
+  border-radius: 999px;
+}
+
+.ylms-rank__track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #60a5fa, #2563eb);
+  border-radius: inherit;
+  transition: width 0.4s ease;
+}
+
+.ylms-rank__track i.is-warning {
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+}
+
+.ylms-rank__track i.is-danger {
+  background: linear-gradient(90deg, #fda4af, #e11d48);
+}
+
+.ylms-rank__track i.is-success {
+  background: linear-gradient(90deg, #6ee7b7, #059669);
+}
+
+.ylms-rank__val {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-regular);
+  text-align: right;
+}
+
+/* ── 轨迹时间线 ── */
+.ylms-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding-left: 4px;
+}
+
+.ylms-trace__item {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 0 0 14px 18px;
+  border-left: 1px dashed var(--el-border-color);
+}
+
+.ylms-trace__item:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.ylms-trace__dot {
+  position: absolute;
+  top: 3px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 2px solid var(--el-color-primary);
+  border-radius: 50%;
+}
+
+.ylms-trace__item.is-now .ylms-trace__dot {
+  background: var(--el-color-primary);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+}
+
+.ylms-trace__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ylms-trace__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ylms-trace__desc {
+  margin-top: 1px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-trace__time {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-placeholder);
+}
+
+/* ── 键值行 ── */
+.ylms-kv {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 13px;
+  border-bottom: 1px dashed var(--el-border-color-lighter);
+}
+
+.ylms-kv:last-child {
+  border-bottom: 0;
+}
+
+.ylms-kv__k {
+  flex-shrink: 0;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-kv__v {
+  min-width: 0;
+  color: var(--el-text-color-primary);
+  text-align: right;
+  word-break: break-all;
+}
+
+/* ── 列表勾选行（通过 / 拦截 / 异常） ── */
+.ylms-check {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ylms-check__row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 9px;
+}
+
+.ylms-check__mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-dark);
+  border-radius: 50%;
+}
+
+.ylms-check__row.is-ok .ylms-check__mark {
+  color: #fff;
+  background: var(--el-color-success);
+}
+
+.ylms-check__row.is-no .ylms-check__mark {
+  color: #fff;
+  background: var(--el-color-danger);
+}
+
+.ylms-check__row.is-warn .ylms-check__mark {
+  color: #fff;
+  background: var(--el-color-warning);
+}
+
+.ylms-check__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+}
+
+.ylms-check__text small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--el-text-color-placeholder);
+}
+
+.ylms-check__state {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+/* ── 提示条 ── */
+.ylms-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color-lighter);
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 8px;
+}
+
+.ylms-note.is-warn {
+  background: rgba(245, 158, 11, 0.09);
+  border-left-color: var(--el-color-warning);
+}
+
+.ylms-note.is-danger {
+  background: rgba(225, 29, 72, 0.08);
+  border-left-color: var(--el-color-danger);
+}
+
+.ylms-note.is-success {
+  background: rgba(16, 185, 129, 0.09);
+  border-left-color: var(--el-color-success);
+}
+
+.ylms-note .ylms-note__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  font-size: 13px;
+}
+
+/* ── 紧凑统计行 ── */
+.ylms-mini {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 10px 12px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 10px;
+}
+
+.ylms-mini__label {
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-mini__value {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-primary);
+}
+
+/* ── 地图 ── */
+.ylms-map {
+  position: relative;
+  height: 220px;
+  overflow: hidden;
+  background:
+    linear-gradient(0deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.72)),
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(37, 99, 235, 0.1) 27px 28px),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgba(37, 99, 235, 0.1) 27px 28px),
+    linear-gradient(150deg, #dbeafe, #ccfbf1);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+}
+
+.ylms-map__pin {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+
+.ylms-map__pin.is-blue {
+  background: #2563eb;
+}
+
+.ylms-map__pin.is-red {
+  background: #e11d48;
+  animation: ylms-pulse 1.6s infinite;
+}
+
+.ylms-map__pin.is-amber {
+  background: #f59e0b;
+}
+
+.ylms-map__pin.is-green {
+  background: #10b981;
+}
+
+@keyframes ylms-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.55);
+  }
+
+  70% {
+    box-shadow: 0 0 0 9px rgba(225, 29, 72, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0);
+  }
+}
+
+.ylms-map__label {
+  position: absolute;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--el-text-color-regular);
+  background: rgb(255 255 255 / 72%);
+  border-radius: 5px;
+}
+
+.ylms-map__legend {
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 5px 9px;
+  font-size: 11px;
+  background: rgb(255 255 255 / 78%);
+  border-radius: 7px;
+}
+
+.ylms-map__legend span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--el-text-color-regular);
+}
+
+.ylms-map__legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* ── 告警横幅 ── */
+.ylms-sos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  color: #fff;
+  background: linear-gradient(120deg, #b91c1c, #e11d48 55%, #f97316);
+  border-radius: 14px;
+  box-shadow: 0 10px 24px -16px rgba(185, 28, 28, 0.9);
+}
+
+.ylms-sos__live {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  background: rgb(255 255 255 / 18%);
+  border-radius: 999px;
+}
+
+.ylms-sos__live::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  content: "";
+  background: #fff;
+  border-radius: 50%;
+  animation: ylms-pulse-light 1.4s infinite;
+}
+
+@keyframes ylms-pulse-light {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 70%);
+  }
+
+  70% {
+    box-shadow: 0 0 0 8px rgb(255 255 255 / 0%);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0%);
+  }
+}
+
+.ylms-sos__title {
+  margin: 6px 0 2px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.ylms-sos__desc {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.86;
+}
+
+.ylms-sos__timer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 220px;
+}
+
+.ylms-sos__num {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ylms-sos__track {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 28%);
+  border-radius: 999px;
+}
+
+.ylms-sos__track i {
+  display: block;
+  height: 100%;
+  background: #fff;
+  border-radius: inherit;
+}
+
+/* ── 工具类 ── */
+.ylms-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ylms-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ylms-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ylms-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ylms-tiny {
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-faint {
+  font-size: 11.5px;
+  color: var(--el-text-color-placeholder);
+}
+
+.ylms-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ylms-tagrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ylms-profile {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 12px;
+}
+
+.ylms-profile__avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(140deg, #2563eb, #6366f1);
+  border-radius: 12px;
+}
+
+.ylms-profile__avatar.is-amber {
+  background: linear-gradient(140deg, #f59e0b, #f97316);
+}
+
+.ylms-profile__avatar.is-green {
+  background: linear-gradient(140deg, #059669, #10b981);
+}
+
+.ylms-profile__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ylms-profile__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ylms-profile__sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-table-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ylms-forbidden {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 420px;
+  background: var(--el-bg-color);
+  border: 1px dashed var(--el-border-color);
+  border-radius: 16px;
+}
+
+.ylms-pick {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 11px;
+  transition: all 0.18s ease;
+}
+
+.ylms-pick:hover {
+  border-color: var(--el-color-primary-light-5);
+}
+
+.ylms-pick.is-on {
+  background: rgba(37, 99, 235, 0.05);
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.ylms-pick__radio {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin-top: 4px;
+  border: 1.5px solid var(--el-border-color-darker);
+  border-radius: 50%;
+}
+
+.ylms-pick.is-on .ylms-pick__radio {
+  background: var(--el-color-primary);
+  border-color: var(--el-color-primary);
+  box-shadow: inset 0 0 0 3px #fff;
+}
+
+.ylms-pick__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ylms-pick__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.ylms-pick__sub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-pick__score {
+  flex-shrink: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--el-color-primary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ylms-pick__score small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--el-text-color-placeholder);
+}
+
+.ylms-dimbar {
+  margin-top: 7px;
+}
+
+.ylms-dimbar__row {
+  display: grid;
+  grid-template-columns: 34px minmax(40px, 1fr) 46px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-dimbar__track {
+  height: 4px;
+  overflow: hidden;
+  background: var(--el-fill-color-dark);
+  border-radius: 999px;
+}
+
+.ylms-dimbar__track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #93c5fd, #2563eb);
+  border-radius: inherit;
+}
+
+.ylms-gear {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.ylms-total {
+  padding: 12px 14px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 11px;
+}
+
+.ylms-total__line {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+}
+
+.ylms-total__line.is-big {
+  margin-top: 4px;
+  padding-top: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+  border-top: 1px dashed var(--el-border-color);
+}
+
+.ylms-total__line.is-big span:last-child {
+  font-size: 18px;
+  color: var(--el-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ylms-weak {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+@media (max-width: 1100px) {
+  .ylms-grid-3,
+  .ylms-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .ylms-grid-2,
+  .ylms-grid-3,
+  .ylms-grid-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ylms-head {
+    padding: 14px;
+  }
+
+  .ylms-head__title {
+    font-size: 17px;
+  }
+}

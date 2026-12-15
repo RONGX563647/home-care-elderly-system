@@ -8,24 +8,33 @@
 
 ```
 yanlao/
-├── 居家养老管理系统——系统分析大作业项目报告(1).docx   # 系统分析大作业项目报告（正文 + 34 张图 + 31 张表）
+├── 居家养老管理系统——系统分析大作业项目报告(1).docx   # 系统分析大作业项目报告（正文 + 33 张图 + 31 张表）
 ├── 大作业+138032024056+刘荣翔(1).docx                # 个人大作业文档
 ├── 居家养老管理系统_三周任务计划.xlsx                # 三周任务计划（8 个工作表、60 项任务、39.0 人日）
-├── 居家养老项目_问题分析与需求分析.xlsx              # 问题清单与需求追溯
-├── 问题分析与修改需求.md                             # 修改需求说明
+├── 居家养老项目_问题分析与需求分析.xlsx              # 问题清单与需求追溯（70 条问题 / FR-20 / NFR-14）
 ├── sql/                                              # 数据库脚本（21 张表 / 3288 行测试数据）
 │   ├── 01_schema.sql                                 # MySQL 8.0 建表 DDL（分区、CHECK、外键）
 │   ├── 02_test_data.sql                              # 测试数据（固定随机种子生成）
 │   ├── 03_verify.sql                                 # 42 条一致性校验，期望全部返回 0
 │   └── gen_test_data.py                              # 测试数据生成器
-├── docs/database/                                    # 数据库设计说明书 + 7 张配图
-│   ├── README.md
-│   ├── diagrams/                                     # Graphviz / matplotlib 源文件
-│   └── images/                                       # 渲染后的 PNG
+├── docs/
+│   ├── database/                                     # 数据库设计说明书 + 7 张配图
+│   │   ├── README.md
+│   │   ├── diagrams/                                 # Graphviz / matplotlib 源文件
+│   │   └── images/                                   # 渲染后的 PNG
+│   └── report/                                       # 报告的配套说明
+│       ├── 范围与问题任务完成文档.md                 # W1「范围与问题」的完成记录与校验证据
+│       └── 问题分析与修改需求.md                     # 开工前的诊断：29 项问题分级与修改需求清单
 ├── prototype/                                        # 可交互原型（纯前端，无需构建）
 │   ├── index.html
 │   ├── css/styles.css
 │   └── js/{app,store,ui,admin,mobile}.js
+├── _work/                                            # 报告过程脚本与校验产物（已 gitignore）
+│   ├── apply_scope*.py                               # 逐轮改写报告的分步脚本
+│   ├── mkfigs.py / mkfig84.py                        # 重绘图 2-1～2-4、4-1、4-3、6-1、8-4
+│   ├── export_pdf.py                                 # 用 Word 更新域与目录后导出 report.pdf
+│   ├── verify_scope.py                               # 十项一键校验，返回码 0 为通过
+│   └── report.pdf                                    # 校验用的 70 页导出件
 └── src/FastapiAdmin/                                 # 后端工程（基于 FastApiAdmin 框架）
     ├── backend/                                      # FastAPI + SQLAlchemy + Alembic
     ├── frontend/                                     # Vue3 + TypeScript 三端
@@ -71,6 +80,36 @@ python -m http.server 8791
 ```
 
 原型为纯静态页面，无需安装依赖；管理端、移动端（H5）两套界面可在页内切换。
+
+## 前端（移动端 H5 / 后台 Web）
+
+两套前端都落在 `src/FastapiAdmin/frontend/` 下，复用 FastApiAdmin 的工程与组件体系，业务页面集中在 `ylms` 目录：
+
+| 端 | 工程 | 开发命令 | 地址 | 业务入口 |
+| --- | --- | --- | --- | --- |
+| 移动端 H5 | `frontend/app`（uni-app + Vue3 + wot-ui） | `npm run dev:h5` | <http://localhost:5190/app/> | 四个 tab：首页 / 工单 / 补贴 / 我的，按角色（老人 / 家属 / 护理员）渲染；「我的 → 切换角色」可切换演示身份 |
+| 后台 Web | `frontend/web`（Vue3 + Vite） | `pnpm dev` | <http://localhost:5180> | 登录后侧栏「居家养老」分组：看板、工单、老人档案、服务商与项目、告警、结算、投诉评价、报表、配置、审计 |
+
+### 移动端 H5（`frontend/app`）
+
+- 页面：`src/pages/{index,work,subsidy,mine}` 四个固定 tab；路由由 `pages.config.ts` 经 `definePage` 生成。
+- 弹层：`src/components/Yl*.vue` 统一挂在 `src/layouts/tabbar.vue` 的 `YlmsSheets` 上，页面只改 `src/ylms/ui.ts` 里的开关。
+- 状态：`src/ylms/store.ts`（角色偏好 + 业务状态，落 `localStorage`）+ `seed.ts`（与后台共用的种子数据）；「我的 → 重置示范数据」可恢复初始状态。
+- 覆盖流程：一键呼叫 SOS（3 秒倒计时 → 调度接听 → 本人确认安全）、服务预约（资格 / 余额 / 未付账单校验）、账单支付与家属代付、评价、补贴查询与申诉、家属切换照护对象与授权、护理员接单 / 拒单 / 扫码签到（含定位偏差异常签到）/ 服务留痕 / 签退 / 服务凭证。
+
+### 后台 Web（`frontend/web`）
+
+- 页面：`src/views/ylms/{dashboard,orders,elders,resources,alerts,settle,complaints,reports,config,audit}`，弹窗组件与页面同目录。
+- 数据：`src/views/ylms/data/seed.ts` 为本地种子（与 H5 同源口径），`src/views/ylms/shared/store.ts` 承载状态机、金额计算与审计写入。
+- 与后端联调时可把种子数据替换为 `backend` 的 `/api/v1/eldercare/*` 接口（模块见 `backend/app/modules/eldercare/`）。
+
+### 构建
+
+```bash
+cd src/FastapiAdmin/frontend/app && npm run build:h5   # 产物 frontend/app/dist/build/h5
+cd src/FastapiAdmin/frontend/web && pnpm build         # 产物 frontend/web/dist
+```
+
 
 ## 后端工程
 

@@ -1,166 +1,288 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useI18nNavTitle } from '@/composables/useI18nNavTitle'
-import { useShare } from '@/composables/useShare'
-import { useTabbarActive } from '@/composables/useTabbarActive'
-import { useTicketStats } from '@/composables/useTicketStats'
-import { useUserStore } from '@/store/userStore'
-
-const { t } = useI18n()
-
-useShare({
-  title: t('work.shareTitle'),
-  path: '/pages/work/index',
-})
+/**
+ * 第二个 tab 页（按角色渲染）
+ * - 老人端：我的工单（全部 / 进行中 / 已完成）
+ * - 家属端：家人与住址（照护对象、家庭成员、住址门牌）
+ * - 护理员端：扫码（点击即打开扫码签到弹层，页面本身给出入口说明）
+ *
+ * 对应 FR-07 / FR-08 / FR-11。
+ */
+import type { Order } from '@/ylms/seed'
+import {
+  abilityText,
+  currentElder,
+  familyElder,
+  itemOf,
+  mobile,
+  money,
+  openBooking,
+  ordersOfElder,
+  planText,
+  providerOf,
+  ui,
+} from '@/ylms'
+import { FAMILY_MEMBERS } from '@/ylms/demo'
+import { useYlmsScan } from '@/ylms/useYlmsScan'
+import { useYlmsNavTitle } from '@/ylms/useYlmsNavTitle'
 
 definePage({
   name: 'work',
   layout: 'tabbar',
-  style: { navigationBarTitleText: '工作台' },
+  style: { navigationBarTitleText: '工单' },
 })
-useI18nNavTitle('work.navTitle')
 
-const router = useRouter()
-const userStore = useUserStore()
-const userInfo = computed(() => userStore.userInfo)
-const identityText = computed(() => {
-  const username = userInfo.value?.username ? `@${userInfo.value.username}` : ''
-  const role = userInfo.value?.roles?.map(item => item.name).filter(Boolean).join(', ')
-  return [username, role].filter(Boolean).join(' · ') || t('work.roleFallback')
-})
-function navigateTo(name: string) {
-  router.push({ name })
-}
+const role = computed(() => mobile.role)
+const isElder = computed(() => role.value === 'elder')
+const isFamily = computed(() => role.value === 'family')
 
-/** 工单统计（共享缓存，与 mine 页面复用） */
-const { pendingTickets, processingTickets, doneTickets, loadTicketStats } = useTicketStats()
-const ticketStats = computed(() => [
-  { key: 'pending', label: t('common.status.pending'), value: pendingTickets.value, color: 'var(--fa-warning-text)' },
-  { key: 'processing', label: t('common.status.processing'), value: processingTickets.value, color: 'var(--fa-info-text)' },
-  { key: 'done', label: t('common.status.completed'), value: doneTickets.value, color: 'var(--fa-success-text)' },
-])
+useYlmsNavTitle(() => (isElder.value ? '我的工单' : isFamily.value ? '家人与住址' : '扫码签到'))
 
-useTabbarActive('pages/work/index', 'work', loadTicketStats)
+const { openScan } = useYlmsScan()
 
-const groups = [
-  {
-    titleKey: 'work.businessCenter',
-    color: 'var(--fa-icon-blue)',
-    bg: 'fa-soft',
-    items: [
-      { icon: 'notification', titleKey: 'common.nav.notices', descKey: 'work.itemDesc.notices', name: 'work-notices' },
-      { icon: 'message', titleKey: 'common.nav.tickets', descKey: 'work.itemDesc.tickets', name: 'work-tickets' },
-    ],
-  },
-  {
-    titleKey: 'work.devTools',
-    color: 'var(--fa-icon-violet)',
-    bg: 'fa-soft-violet',
-    items: [
-      { icon: 'message', titleKey: 'common.nav.aiChat', descKey: 'work.itemDesc.aiChat', name: 'work-chat' },
-      { icon: 'robot', titleKey: 'common.nav.aiModels', descKey: 'work.itemDesc.aiModels', name: 'work-ai-models' },
-    ],
-  },
+/* ---------------- 老人端：工单列表 ---------------- */
+
+type OrderFilter = 'all' | 'doing' | 'done'
+
+const filter = ref<OrderFilter>('all')
+
+const FILTERS: { key: OrderFilter, label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'doing', label: '进行中' },
+  { key: 'done', label: '已完成' },
 ]
 
-/** 搜索关键词，本地过滤模块分组 */
-const keyword = ref('')
-const filteredGroups = computed(() => {
-  const kw = keyword.value.trim().toLowerCase()
-  if (!kw)
-    return groups
-  return groups
-    .map(group => ({ ...group, items: group.items.filter(item => t(item.titleKey).toLowerCase().includes(kw)) }))
-    .filter(group => group.items.length > 0)
+const elder = computed(() => currentElder())
+
+const allOrders = computed(() => [...ordersOfElder(elder.value.id)].reverse())
+
+const doingCount = computed(() =>
+  allOrders.value.filter(o => !['已完成', '已结算', '已取消'].includes(o.status)).length,
+)
+
+const filteredOrders = computed<Order[]>(() => {
+  if (filter.value === 'doing')
+    return allOrders.value.filter(o => !['已完成', '已结算', '已取消'].includes(o.status))
+  if (filter.value === 'done')
+    return allOrders.value.filter(o => ['已完成', '已结算'].includes(o.status))
+  return allOrders.value
 })
+
+function statusTone(status: string) {
+  if (status === '已超时')
+    return 'danger'
+  if (status === '服务中' || status === '已完成')
+    return 'success'
+  if (status === '已结算' || status === '已取消')
+    return 'info'
+  return 'primary'
+}
+
+function providerText(order: Order) {
+  return order.provider ? providerOf(order.provider)?.name ?? '—' : '待派单'
+}
+
+/* ---------------- 家属端：家人 ---------------- */
+
+const careElder = computed(() => familyElder())
 </script>
 
 <template>
-  <view class="tabbar-wraper py-3">
-    <!-- 用户信息卡（品牌渐变 + 极光装饰圆环） -->
-    <view class="user-info-card mx-4 mb-6 flex items-center gap-4 rounded-4 px-5 py-6">
-      <wd-avatar
-        size="64px"
-        round
-        :src="userInfo?.avatar || ''"
-        icon="user"
-      />
-      <view class="min-w-0 flex-1">
-        <view class="text-4 text-white font-bold">
-          {{ userInfo?.name || t('work.nameFallback') }}
-        </view>
-        <view class="mt-1 truncate text-3" style="color: rgba(255, 255, 255, 0.9);">
-          {{ identityText }}
-        </view>
-      </view>
-    </view>
-
-    <!-- 工单概览 -->
-    <view class="wot-bg-filled-oppo mx-4 mb-6 rounded-4 p-4 active:opacity-80" aria-role="button" :aria-label="t('work.viewAll')" @click="navigateTo('work-tickets')">
-      <view class="flex items-center justify-between">
-        <wd-text class="wot-text-text-main text-3.5" :text="t('work.ticketOverview')" bold />
-        <view class="flex items-center gap-1">
-          <wd-text class="text-3" :text="t('work.viewAll')" type="primary" />
-          <wd-icon name="arrow-right" size="12px" color="var(--wot-text-auxiliary)" />
-        </view>
-      </view>
-      <view class="grid grid-cols-3 mt-3 gap-2">
-        <view v-for="stat in ticketStats" :key="stat.key" class="rounded-xl bg-[var(--wot-feedback-hover)] px-3 py-2.5">
-          <view class="flex items-center gap-1.5">
-            <view class="h-1.5 w-1.5 rounded-full" :style="{ backgroundColor: stat.color }" />
-            <text class="wot-text-text-secondary text-3">
-              {{ stat.label }}
-            </text>
+  <view class="page-wraper tabbar-wraper yl-screen" :class="{ 'yl-big': isElder && mobile.bigMode }">
+    <!-- ================= 老人端：工单 ================= -->
+    <view v-if="isElder" class="yl-page yl-page--elder">
+      <view class="yl-head">
+        <view class="min-w-0 flex-1">
+          <view class="yl-hi" style="font-size: 20px">
+            我的工单
           </view>
-          <view class="mt-1 text-5 font-bold" :style="{ color: stat.color }">
-            {{ stat.value ?? '–' }}
+          <view class="yl-sub">
+            共 {{ allOrders.length }} 单 · {{ doingCount }} 单进行中
           </view>
         </view>
+        <view class="yl-btn yl-btn--soft yl-btn--sm" @click="openBooking('IT-003', 'elder')">
+          预约服务
+        </view>
       </view>
-    </view>
 
-    <!-- 模块搜索 -->
-    <view class="mx-4 mb-6">
-      <wd-search v-model="keyword" class="fa-search" :placeholder="t('work.searchPlaceholder')" variant="light" hide-cancel placeholder-left />
-    </view>
-
-    <!-- 模块分组 -->
-    <view v-for="(group, gi) in filteredGroups" :key="gi" class="mb-2">
-      <view class="section-head">
-        <view class="section-head__bar" />
-        <text class="section-head__title">{{ t(group.titleKey) }}</text>
-        <text class="section-head__extra">{{ group.items.length }}</text>
-      </view>
-      <view class="grid grid-cols-2 mx-4 gap-3">
+      <view class="yl-chips yl-mb12">
         <view
-          v-for="item in group.items"
-          :key="item.name"
-          class="wot-bg-filled-oppo rounded-4 p-4 active:opacity-80"
-          aria-role="button"
-          :aria-label="t(item.titleKey)"
-          @click="navigateTo(item.name)"
+          v-for="f in FILTERS" :key="f.key" class="yl-chip"
+          :class="{ 'is-on': filter === f.key }" @click="filter = f.key"
         >
-          <view class="flex items-start justify-between">
-            <view
-              class="h-11 w-11 flex shrink-0 items-center justify-center rounded-xl"
-              :class="group.bg"
-            >
-              <wd-icon :name="item.icon" size="20px" :color="group.color" />
+          {{ f.label }}
+        </view>
+      </view>
+
+      <view v-if="filteredOrders.length" class="yl-list">
+        <view v-for="o in filteredOrders" :key="o.id" class="yl-item">
+          <view class="yl-item__t">
+            <text>{{ itemOf(o.itemId)?.name }}</text>
+            <YlPill :text="o.status" :tone="statusTone(o.status)" />
+          </view>
+          <view class="yl-item__s">
+            {{ planText(o) }} · {{ o.caregiver || '待分配护理员' }}<br>
+            {{ providerText(o) }} · 编号 {{ o.id.slice(-8) }}
+          </view>
+          <view class="yl-item__foot">
+            <text class="yl-faint">
+              {{ o.pay === '已付' ? `已支付 ${money(o.self)}` : `待支付 ${money(o.self)}` }}
+            </text>
+            <view class="yl-row">
+              <view
+                v-if="o.status === '已完成' && !o.rate" class="yl-btn yl-btn--sm"
+                @click="ui.rateId = o.id"
+              >
+                评价
+              </view>
+              <view v-else-if="o.status === '已完成' && o.rate" class="yl-faint">
+                已评价 {{ o.rate }} 星
+              </view>
+              <view class="yl-btn yl-btn--sm yl-btn--soft" @click="ui.orderDetailId = o.id">
+                详情
+              </view>
             </view>
-            <wd-icon name="arrow-right" size="14px" color="var(--wot-text-auxiliary)" />
           </view>
-          <view class="wot-text-text-main mt-2.5 text-3.5 font-semibold">
-            {{ t(item.titleKey) }}
+        </view>
+      </view>
+      <view v-else class="yl-empty">
+        暂无{{ FILTERS.find(f => f.key === filter)?.label }}工单
+      </view>
+    </view>
+
+    <!-- ================= 家属端：家人与住址 ================= -->
+    <view v-else-if="isFamily" class="yl-page yl-page--family">
+      <view class="yl-head">
+        <view class="min-w-0 flex-1">
+          <view class="yl-hi" style="font-size: 20px">
+            家人与住址
           </view>
-          <view class="wot-text-text-auxiliary mt-1 text-3 leading-snug">
-            {{ t(item.descKey) }}
+        </view>
+        <text class="yl-sec__link is-primary" @click="ui.switchElder = true">
+          切换
+        </text>
+      </view>
+
+      <view class="yl-fm-elder">
+        <view class="yl-avatar">
+          {{ careElder.name.slice(0, 1) }}
+        </view>
+        <view class="min-w-0 flex-1">
+          <view class="yl-item__t mb-0">
+            <text>{{ careElder.name }}（母亲）· {{ careElder.age }} 岁</text>
+          </view>
+          <view class="yl-faint mt-1">
+            {{ careElder.street }} {{ careElder.community }} · {{ careElder.living }}
+          </view>
+        </view>
+        <YlPill :text="abilityText(careElder.ability)" tone="warning" />
+      </view>
+
+      <!-- 家庭成员 -->
+      <view class="yl-sec">
+        <text class="yl-sec__title">家庭成员</text>
+        <text class="yl-sec__link is-primary" @click="ui.addMember = true">
+          添加 ›
+        </text>
+      </view>
+      <view class="yl-list">
+        <view v-for="(m, i) in FAMILY_MEMBERS" :key="i" class="yl-item">
+          <view class="yl-item__t">
+            <text>{{ m.name }}（{{ m.rel }}）</text>
+            <YlPill :text="m.tag" :tone="m.tone" />
+          </view>
+          <view class="yl-item__s">
+            {{ m.phone }} · {{ m.desc }}
+          </view>
+        </view>
+      </view>
+
+      <!-- 住址与门牌 -->
+      <view class="yl-sec">
+        <text class="yl-sec__title">住址与门牌</text>
+        <text class="yl-sec__link is-primary" @click="ui.address = true">
+          修改申请 ›
+        </text>
+      </view>
+      <view class="yl-card">
+        <view class="yl-kv">
+          <text class="yl-kv__k">服务地址</text>
+          <text class="yl-kv__v">{{ careElder.addr }}</text>
+        </view>
+        <view class="yl-kv">
+          <text class="yl-kv__k">所属网格</text>
+          <text class="yl-kv__v">{{ careElder.street }} {{ careElder.community }} · 第 3 网格</text>
+        </view>
+        <view class="yl-kv">
+          <text class="yl-kv__k">门禁方式</text>
+          <text class="yl-kv__v">单元门密码 · 已授权护理员临时开门</text>
+        </view>
+        <view class="yl-kv">
+          <text class="yl-kv__k">服务范围</text>
+          <text class="yl-kv__v">3 公里圈内 · 8 家服务商可派</text>
+        </view>
+      </view>
+      <YlNote type="info" text="地址变更需网格员上门核实后生效，避免派单到错误地址。" />
+
+      <view class="yl-btn yl-btn--primary yl-btn--block yl-mt16" @click="openBooking('IT-003', 'family')">
+        为母亲预约服务
+      </view>
+    </view>
+
+    <!-- ================= 护理员端：扫码入口 ================= -->
+    <view v-else class="yl-page yl-page--worker">
+      <view class="yl-wk-head">
+        <view class="yl-wk-head__h">
+          扫码签到
+        </view>
+        <view class="yl-wk-head__p">
+          扫码 + 定位双校验，生成不可补造的到岗证据
+        </view>
+      </view>
+
+      <view class="yl-card yl-mb14">
+        <view class="yl-scan-box" @click="openScan">
+          <view class="yl-scan-frame">
+            <view class="yl-scan-frame__i" />
+            <view class="yl-scan-line" />
+          </view>
+          <text class="yl-scan-cap">
+            将门牌二维码置于取景框内
+          </text>
+        </view>
+        <view class="yl-btn yl-btn--primary yl-btn--block yl-mt12" @click="openScan">
+          开始扫码
+        </view>
+      </view>
+
+      <view class="yl-list">
+        <view class="yl-item">
+          <view class="yl-item__t">
+            <text>工单校验</text>
+            <YlPill text="自动" tone="info" />
+          </view>
+          <view class="yl-item__s">
+            扫码后自动校验工单号、服务时段与门牌是否匹配
+          </view>
+        </view>
+        <view class="yl-item">
+          <view class="yl-item__t">
+            <text>定位校验</text>
+            <YlPill text="≤100 米" tone="primary" />
+          </view>
+          <view class="yl-item__s">
+            偏差超 100 米需填写异常签到说明，由调度员复核
+          </view>
+        </view>
+        <view class="yl-item">
+          <view class="yl-item__t">
+            <text>时间校验</text>
+            <YlPill text="准时" tone="success" />
+          </view>
+          <view class="yl-item__s">
+            签到时间与计划时间偏差超 15 分钟将触发回访核查
           </view>
         </view>
       </view>
     </view>
-
-    <!-- 搜索无结果 -->
-    <wd-empty v-if="filteredGroups.length === 0" :tip="t('work.emptyTip')" />
   </view>
 </template>

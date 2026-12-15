@@ -18,8 +18,82 @@ import { MenuTypeEnum } from "@/enums/system/menu.enum";
  * `getMenuList` 依 `useAppMode` 分支；meta 对齐后端 keep_alive、目录占位组件。
  */
 
-/** 前端模式并入菜单的内置路由（扩展点，默认空） */
-export const builtinFrontendRoutes: AppRouteRecord[] = [];
+/**
+ * 前端模式并入菜单的内置路由（扩展点，默认空）
+ *
+ * 「居家养老智慧服务管理系统」后台业务菜单在此声明：与后端菜单在 mixed 模式下按 name 合并，
+ * 组件路径对应 `src/views/ylms/**`，元数据对齐 Excel 需求分析（FR-01 ~ FR-20）。
+ */
+export const builtinFrontendRoutes: AppRouteRecord[] = [
+  {
+    path: "/ylms",
+    name: "YlmsRoot",
+    meta: { title: "居家养老", icon: "ri:home-heart-line", alwaysShow: true },
+    children: [
+      {
+        path: "dashboard",
+        name: "YlmsDashboard",
+        component: "ylms/dashboard/index",
+        meta: { title: "总览工作台", icon: "ri:dashboard-2-line", affix: true, fixedTab: true },
+      },
+      {
+        path: "orders",
+        name: "YlmsOrders",
+        component: "ylms/orders/index",
+        meta: { title: "工单管理", icon: "ri:file-list-3-line" },
+      },
+      {
+        path: "resources",
+        name: "YlmsResources",
+        component: "ylms/resources/index",
+        meta: { title: "服务资源", icon: "ri:team-line" },
+      },
+      {
+        path: "elders",
+        name: "YlmsElders",
+        component: "ylms/elders/index",
+        meta: { title: "老人档案", icon: "ri:user-heart-line" },
+      },
+      {
+        path: "alerts",
+        name: "YlmsAlerts",
+        component: "ylms/alerts/index",
+        meta: { title: "告警中心", icon: "ri:alarm-warning-line" },
+      },
+      {
+        path: "settle",
+        name: "YlmsSettle",
+        component: "ylms/settle/index",
+        meta: { title: "结算对账", icon: "ri:money-cny-circle-line" },
+      },
+      {
+        path: "complaints",
+        name: "YlmsComplaints",
+        component: "ylms/complaints/index",
+        meta: { title: "投诉回访", icon: "ri:chat-3-line" },
+      },
+      {
+        path: "reports",
+        name: "YlmsReports",
+        component: "ylms/reports/index",
+        meta: { title: "统计报表", icon: "ri:bar-chart-box-line" },
+      },
+      {
+        path: "config",
+        name: "YlmsConfig",
+        component: "ylms/config/index",
+        meta: { title: "配置中心", icon: "ri:settings-3-line" },
+      },
+      {
+        path: "audit",
+        name: "YlmsAudit",
+        component: "ylms/audit/index",
+        meta: { title: "权限与审计", icon: "ri:shield-keyhole-line" },
+      },
+    ],
+  },
+];
+
 
 function joinAbsolutePath(parentAbs: string, segmentPath: string): string {
   const seg = segmentPath.replace(/^\/+/, "");
