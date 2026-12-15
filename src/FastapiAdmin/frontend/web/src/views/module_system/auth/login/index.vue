@@ -90,54 +90,37 @@
           <div class="login-footer-text text-sm">
             <div class="login-footer-row">
               <a
-                :href="configStore.configData?.git_code?.config_value || '#'"
-                target="_blank"
+                v-if="copyright"
+                :href="configStore.configData?.git_code?.config_value?.trim() || undefined"
+                :target="configStore.configData?.git_code?.config_value?.trim() ? '_blank' : undefined"
                 rel="noopener noreferrer"
                 class="login-page-footer__link"
               >
-                {{ configStore.configData?.copyright?.config_value || "" }}
+                {{ copyright }}
               </a>
             </div>
-            <span class="login-page-footer__sep login-footer-sep-center">|</span>
-            <div class="login-footer-row">
-              <a
-                :href="configStore.configData?.help_doc?.config_value || '#'"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="login-page-footer__link"
-              >
-                {{ $t("common.help") }}
-              </a>
-              <span class="login-page-footer__sep">|</span>
-              <a
-                :href="configStore.configData?.privacy?.config_value || '#'"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="login-page-footer__link"
-              >
-                {{ $t("common.privacy") }}
-              </a>
-              <span class="login-page-footer__sep">|</span>
-              <a
-                :href="configStore.configData?.clause?.config_value || '#'"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="login-page-footer__link"
-              >
-                {{ $t("common.terms") }}
-              </a>
-              <span
-                v-if="configStore.configData?.keep_record?.config_value"
-                class="login-page-footer__sep"
-                >|</span
-              >
-              <span
-                v-if="configStore.configData?.keep_record?.config_value"
-                class="login-page-footer__record"
-              >
-                {{ configStore.configData.keep_record.config_value }}
-              </span>
-            </div>
+            <template v-if="footerLinks.length">
+              <span class="login-page-footer__sep login-page-footer-sep-center">|</span>
+              <div class="login-footer-row">
+                <template v-for="(item, idx) in footerLinks" :key="item.key">
+                  <span v-if="idx > 0" class="login-page-footer__sep">|</span>
+                  <a
+                    :href="item.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="login-page-footer__link"
+                  >
+                    {{ item.label }}
+                  </a>
+                </template>
+                <template v-if="configStore.configData?.keep_record?.config_value">
+                  <span class="login-page-footer__sep">|</span>
+                  <span class="login-page-footer__record">
+                    {{ configStore.configData.keep_record.config_value }}
+                  </span>
+                </template>
+              </div>
+            </template>
           </div>
         </footer>
       </div>
@@ -272,6 +255,24 @@ const loginBgStyle = computed(() => {
   return bg
     ? { backgroundImage: `url(${bg})`, backgroundSize: "cover", backgroundPosition: "center" }
     : {};
+});
+
+/**
+ * 页脚外链：只渲染后台真正配置了地址的项。
+ * 本系统部署时清空了框架的 help_doc / privacy / clause，若仍按 `|| "#"`
+ * 兜底渲染，页脚会出现三个点了没反应的死链。
+ */
+const copyright = computed(
+  () => configStore.configData?.copyright?.config_value?.trim() || ""
+);
+
+const footerLinks = computed(() => {
+  const items = [
+    { key: "help", label: t("common.help"), href: configStore.configData?.help_doc?.config_value?.trim() },
+    { key: "privacy", label: t("common.privacy"), href: configStore.configData?.privacy?.config_value?.trim() },
+    { key: "clause", label: t("common.terms"), href: configStore.configData?.clause?.config_value?.trim() },
+  ];
+  return items.filter((item) => !!item.href);
 });
 
 const captchaState = reactive<CaptchaInfo>({

@@ -38,5 +38,8 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     include: ["src/**/*.{test,spec}.{ts,js}"],
+    // 全量并行跑时，单个用例文件要完成 Element Plus + FaTable 的整链 import，
+    // 默认 10s / 用例内自带的 30s beforeAll 会在机器负载高时超时（单独跑又通过）。
+    hookTimeout: 60_000,
   },
 });

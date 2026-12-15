@@ -187,7 +187,7 @@
     "pendingTickets": "待处理工单",
     "processingTickets": "处理中工单",
     "doneTickets": "已完成工单",
-    "shareTitle": "{name} 邀请你加入 FastapiAdmin",
+    "shareTitle": "{name} 邀请你使用居家养老智慧服务",
     "roleFallback": "超级管理员 · 技术部"
   },
   "profile": {
@@ -258,7 +258,7 @@
   },
   "chat": {
     "title": "AI 助手",
-    "shareTitle": "FastapiAdmin AI 助手 - 智能对话，随时答疑",
+    "shareTitle": "居家养老 AI 助手 - 智能对话，随时答疑",
     "sessionList": "会话列表",
     "new": "新建",
     "newSession": "新对话",
@@ -272,7 +272,7 @@
     "sessionId": "会话 {id}",
     "noReply": "（无回复内容）",
     "requestFailed": "请求失败，请稍后重试。",
-    "welcome": "你好！我是 FastapiAdmin AI 助手，有什么可以帮助你的？",
+    "welcome": "你好！我是居家养老 AI 助手，有什么可以帮助你的？",
     "empty": "暂无会话，点击右上角新建",
     "loadMore": "加载更早消息（{count} 条）",
     "inputPlaceholder": "输入消息...",
@@ -338,7 +338,7 @@
   },
   "index": {
     "navTitle": "工作台概览",
-    "shareTitle": "{greeting}！{name} 邀你使用 FastapiAdmin",
+    "shareTitle": "{greeting}！{name} 邀你使用居家养老智慧服务",
     "welcomeDefault": "欢迎使用居家养老智慧服务",
     "today": "今日",
     "welcomeBack": "欢迎回来，开启高效的一天",
@@ -381,7 +381,7 @@
   },
   "work": {
     "navTitle": "工作台",
-    "shareTitle": "FastapiAdmin 工作台 - 通知公告 / 工单管理 / AI 助手",
+    "shareTitle": "居家养老工作台 - 通知公告 / 工单管理 / AI 助手",
     "businessCenter": "业务中心",
     "devTools": "开发者工具",
     "nameFallback": "居家养老智慧服务",

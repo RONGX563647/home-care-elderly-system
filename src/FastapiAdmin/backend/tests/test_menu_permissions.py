@@ -37,14 +37,15 @@ def test_app_menu_scope_matches_mobile_tabs() -> None:
     assert [n.get("route_name") for n in app_menus] == ["AppHome", "AppWork", "AppMine"]
 
 
-def test_official_site_is_external_link_not_embedded_page() -> None:
+def test_official_site_menu_removed() -> None:
+    """框架的「项目官网」外链菜单已从种子移除，避免后台侧边栏出现 FastapiAdmin 官网入口。"""
     seed = json.loads(MENU_SEED.read_text(encoding="utf-8"))
     nodes = list(_walk(seed))
     assert not any(n.get("component_path") == "module_swagger/docs/index" for n in nodes)
-    official = next(n for n in nodes if n.get("route_name") == "OfficialSite")
-    assert official["type"] == 4
-    assert official["link"] == "https://service.fastapiadmin.com/"
-    assert official["is_iframe"] is False
+    assert not any(n.get("route_name") == "OfficialSite" for n in nodes)
+    assert not any(n.get("route_path") == "/official-site" for n in nodes)
+    links = [n.get("link") or "" for n in nodes]
+    assert not any("fastapiadmin.com" in link for link in links)
 
 
 def test_cronjob_menu_is_merged() -> None:

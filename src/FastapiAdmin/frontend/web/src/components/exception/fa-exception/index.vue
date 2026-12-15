@@ -3,7 +3,7 @@
     <div class="exception-inner">
       <div class="exception-brand">
         <FaLogo size="30" />
-        <span>FastapiAdmin</span>
+        <span>居家养老智慧服务管理系统</span>
       </div>
 
       <h1 class="exception-code">{{ data.title }}</h1>
