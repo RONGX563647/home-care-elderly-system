@@ -363,11 +363,17 @@ REMOTE
                         fi
 
                         echo "--- 接口自检 ---"
-                        curl -fsS -m 15 "http://127.0.0.1:${APP_PORT}/healthz"; echo
-                        curl -fsS -m 15 -o /dev/null -w "web  %{http_code}\n" "http://127.0.0.1:${APP_PORT}/web/"
-                        curl -fsS -m 15 -o /dev/null -w "h5   %{http_code}\n" "http://127.0.0.1:${APP_PORT}/app/"
-                        curl -fsS -m 15 -o /dev/null -w "api  %{http_code}\n" \
-                          "http://127.0.0.1:${APP_PORT}/api/v1/system/param/info"
+                        # 必须断言 200：curl -f 把 301/302 当成功，一旦 HTTPS 重定向
+                        # 没关掉，这里会「自检通过」而实际每个请求都在跳到不存在的 https。
+                        check_200() {
+                          code=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}$1" || echo 000)
+                          echo "$1 -> $code"
+                          [ "$code" = "200" ] || { echo "自检失败：$1 期望 200，实际 $code"; exit 1; }
+                        }
+                        check_200 /healthz
+                        check_200 /web/
+                        check_200 /app/
+                        check_200 /api/v1/system/param/info
 
                         echo "--- 库内数据核对 ---"
                         echo -n "t_elder        "; mysql_exec -N -e "SELECT COUNT(*) FROM ${DB_NAME}.t_elder;" || true
