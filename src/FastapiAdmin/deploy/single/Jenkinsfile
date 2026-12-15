@@ -48,6 +48,14 @@ pipeline {
         REPO_MIRROR     = 'https://ghfast.top/https://github.com/RONGX563647/home-care-elderly-system.git'
         NODE_HOME       = '/var/jenkins_home/tools/node-v20.19.5-linux-x64/bin'
         PNPM_BIN        = '/var/jenkins_home/tools/pnpm/bin'
+
+        // 构建参数必须在这里导出成环境变量，才能在 sh 步骤里用 ${APP_ENV} 引用。
+        // 布尔参数的 toString() 就是 "true"/"false"，正好是远端脚本期望的字面量；
+        // 直接写 ${INIT_SQL} 会读到 shell 里并不存在的变量（set -u 直接报 parameter not set）。
+        APP_ENV         = "${params.APP_ENV}"
+        INIT_SQL        = "${params.INIT_SQL}"
+        SEED_DATA       = "${params.SEED_DATA}"
+        DEMO_MODE       = "${params.DEMO_MODE}"
     }
 
     options {
