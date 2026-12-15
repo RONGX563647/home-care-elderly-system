@@ -276,8 +276,11 @@ REMOTE
                              bash -s" <<'REMOTE'
                         set -euo pipefail
                         MYSQL_PW=$(docker exec "$MYSQL_C" sh -c 'printf %s "$MYSQL_ROOT_PASSWORD"')
+                        # 关键：脚本本身是从 stdin 喂进来的，所有 docker exec 必须加
+                        # --interactive=false（-i 会把后面的脚本行当成自己的 stdin 吃掉，
+                        # 结果是 DROP DATABASE 之后一行都不执行，静默成功）。
                         mysql_exec() {
-                          docker exec -i -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
+                          docker exec -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
                         }
 
                         # 先停应用：DROP DATABASE 会让连接池里的连接全部失效，
@@ -295,11 +298,11 @@ REMOTE
                                        CREATE DATABASE ${DB_NAME} DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
 
                         echo "--- 01_schema.sql ---"
-                        mysql_exec "${DB_NAME}" < "${REMOTE_DIR}/sql/01_schema.sql"
+                        mysql_load "${REMOTE_DIR}/sql/01_schema.sql" "${DB_NAME}"
 
                         if [ "${SEED}" = "true" ]; then
                           echo "--- 02_test_data.sql ---"
-                          mysql_exec "${DB_NAME}" < "${REMOTE_DIR}/sql/02_test_data.sql"
+                          mysql_load "${REMOTE_DIR}/sql/02_test_data.sql" "${DB_NAME}"
                         fi
 
                         echo "--- 表数量（01_schema.sql 应为 21 张业务表）---"
@@ -307,7 +310,7 @@ REMOTE
                           "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}';"
 
                         echo "--- 一致性校验 03_verify.sql（期望所有 V 项 returned_rows=0）---"
-                        mysql_exec "${DB_NAME}" < "${REMOTE_DIR}/sql/03_verify.sql" \
+                        mysql_load "${REMOTE_DIR}/sql/03_verify.sql" "${DB_NAME}" \
                           > "${REMOTE_DIR}/verify.out" 2>&1 || true
                         cat "${REMOTE_DIR}/verify.out"
 
@@ -338,8 +341,19 @@ REMOTE
                              INIT_SQL='${INIT_SQL}' bash -s" <<'REMOTE'
                         set -euo pipefail
                         MYSQL_PW=$(docker exec "$MYSQL_C" sh -c 'printf %s "$MYSQL_ROOT_PASSWORD"')
+
+                        # 这段脚本本身是从 stdin 喂给远端 bash 的，所以任何带 -i 的
+                        # docker exec 都会把后面的脚本行当成自己的 stdin 吃掉——
+                        # 表现是「执行完第一条命令，剩余脚本静默消失」，且退出码仍为 0。
+                        # 因此：
+                        #   mysql_exec 不带 -i（-e 不需要 stdin）
+                        #   mysql_load 带 -i，但用 `cat file |` 显式供给 stdin
                         mysql_exec() {
-                          docker exec -i -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
+                          docker exec -e MYSQL_PWD="$MYSQL_PW" "$MYSQL_C" mysql -uroot "$@"
+                        }
+                        mysql_load() {
+                          cat "$1" | docker exec -i -e MYSQL_PWD="$MYSQL_PW" \
+                            "$MYSQL_C" mysql -uroot "$2"
                         }
 
                         # INIT_SQL=false 且是首次部署时库可能不存在，先建空库；
