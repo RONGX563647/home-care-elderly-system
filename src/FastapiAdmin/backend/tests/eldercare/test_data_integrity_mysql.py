@@ -237,11 +237,16 @@ def test_test_data_row_counts(conn) -> None:
     """``02_test_data.sql`` 的行数基线 —— 改动生成器后这里会先报警。
 
     期望值与 ``sql/gen_test_data.py`` 的输出严格一致（每次生成都会在文件头
-    写一行「``-- t_xxx：N 行``」），共 3288 行。
+    写一行「``-- t_xxx：N 行``」），共 3688 行。
+
+    其中 ``t_elder`` / ``t_family`` / ``t_address`` / ``t_assessment`` 比最初
+    的 160 / 214 / 160 / 140 多出一批：``gen_test_data.py`` 的「2b. 补充批次」
+    追加了 100 位新入册老人（各带 1 行住址、1 位家属、1 次首次评估），
+    使老人主档达到 260 位。
     """
     expected = {
-        "t_community": 54, "t_elder": 160, "t_family": 214, "t_address": 160,
-        "t_assessment": 140, "t_device": 120, "t_device_event": 150, "t_alert": 90,
+        "t_community": 54, "t_elder": 260, "t_family": 314, "t_address": 260,
+        "t_assessment": 240, "t_device": 120, "t_device_event": 150, "t_alert": 90,
         "t_provider": 24, "t_caregiver": 90, "t_service_item": 12, "t_price_rule": 72,
         "t_order": 220, "t_order_log": 1116, "t_bill": 154, "t_payment": 110,
         "t_subsidy": 154, "t_complaint": 60, "t_visit": 100, "t_credit": 48,
@@ -249,7 +254,7 @@ def test_test_data_row_counts(conn) -> None:
     }
     actual = {t: _scalar(conn, f"SELECT COUNT(*) FROM `{t}`") for t in expected}
     assert actual == expected
-    assert sum(actual.values()) == 3288
+    assert sum(actual.values()) == 3688
     assert sum(actual.values()) >= 500, "测试数据总量应超过 500 行"
 
 

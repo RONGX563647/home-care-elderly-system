@@ -32,13 +32,13 @@ plt.rcParams["axes.unicode_minus"] = False
 DATA = [
     ("t_order_log", 1116, "服务域"),
     ("t_order", 220, "服务域"),
-    ("t_family", 214, "老人域"),
-    ("t_elder", 160, "老人域"),
-    ("t_address", 160, "老人域"),
+    ("t_family", 314, "老人域"),
+    ("t_elder", 260, "老人域"),
+    ("t_address", 260, "老人域"),
     ("t_bill", 154, "供给与资金域"),
     ("t_subsidy", 154, "供给与资金域"),
     ("t_device_event", 150, "老人域"),
-    ("t_assessment", 140, "老人域"),
+    ("t_assessment", 240, "老人域"),
     ("t_device", 120, "老人域"),
     ("t_payment", 110, "供给与资金域"),
     ("t_visit", 100, "服务域"),
@@ -81,7 +81,7 @@ for bar, value in zip(bars, values):
 ax.set_xlim(0, max(values) * 1.12)
 ax.set_xlabel("行数（02_test_data.sql）", fontsize=10, color=TEXT_SECONDARY, labelpad=8)
 ax.set_title(
-    "图 7  测试数据行数分布（21 张表，合计 3,288 行）",
+    "图 7  测试数据行数分布（21 张表，合计 3,688 行）",
     fontsize=13, color=TEXT_PRIMARY, pad=14, loc="left",
 )
 ax.tick_params(axis="y", labelsize=9.5, colors=TEXT_PRIMARY, length=0)

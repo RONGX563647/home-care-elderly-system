@@ -422,7 +422,7 @@ cd ..                      # 回到 src/FastapiAdmin
 ./scripts/sync-sql-to-docker.sh --check  # 校验副本是否已过期
 ```
 
-不执行这一步，空库只会由 ORM `create_all` 建表——表能出来，但 CHECK 约束、月分区、命名外键会全部丢失。生产库不要放 `02_test_data.sql`（演示数据 3288 行）。完整步骤见 [docs/DEPLOY.md](../../../docs/DEPLOY.md)。
+不执行这一步，空库只会由 ORM `create_all` 建表——表能出来，但 CHECK 约束、月分区、命名外键会全部丢失。生产库不要放 `02_test_data.sql`（演示数据 3688 行）。完整步骤见 [docs/DEPLOY.md](../../../docs/DEPLOY.md)。
 
 ### 从 MySQL 迁移
 

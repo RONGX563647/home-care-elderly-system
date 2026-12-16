@@ -42,7 +42,7 @@ SQL 脚本**不含 `CREATE DATABASE` / `USE`**——库名由环境决定，写�
 mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS ylms DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_general_ci"
 
 mysql -uroot -p ylms < sql/01_schema.sql       # 21 张表 + 分区 + CHECK + 外键
-mysql -uroot -p ylms < sql/02_test_data.sql    # 3288 行演示数据（仅演示环境）
+mysql -uroot -p ylms < sql/02_test_data.sql    # 3688 行演示数据（仅演示环境）
 mysql -uroot -p ylms < sql/03_verify.sql       # 42 条勾稽，全部应返回 0
 ```
 
@@ -176,7 +176,7 @@ docker compose -f docker/docker-compose.yaml --env-file docker/.env --profile my
 ```bash
 docker exec -it mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" ylms < /dev/stdin <<'SQL'
 SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ylms';   -- 21
-SELECT COUNT(*) FROM t_elder;                                              -- 160
+SELECT COUNT(*) FROM t_elder;                                              -- 260
 SQL
 ```
 

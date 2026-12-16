@@ -8,7 +8,7 @@
 | 对应代码 | `src/FastapiAdmin/backend/app/modules/eldercare/` |
 | 对应脚本 | `sql/01_schema.sql`、`sql/02_test_data.sql`、`sql/03_verify.sql` |
 | 目标数据库 | MySQL 8.0.45（InnoDB / utf8mb4） |
-| 表规模 | 21 张业务表 · 3288 行测试数据 |
+| 表规模 | 21 张业务表 · 3688 行测试数据 |
 
 ---
 
@@ -127,7 +127,7 @@
 | 普通索引 | 75 |
 | 命名 CHECK 约束 | 17 |
 | 分区表 | 2（`t_order_log`、`t_device_event`） |
-| 测试数据 | 3288 行 |
+| 测试数据 | 3688 行 |
 
 ---
 
@@ -882,17 +882,19 @@ class EldercareCRUD(CRUDBase[ModelT, CreateT, UpdateT]):
 
 **图 7　测试数据行数分布**
 
-**3288 行，21 张表全部有数据**，远超「500+」的要求。分布刻意贴合真实业务的比例关系：
+**3688 行，21 张表全部有数据**，远超「500+」的要求。分布刻意贴合真实业务的比例关系：
 
 - `t_order_log`（1116 行）最多，因为每张工单平均 5 条轨迹（创建、派单、接单、签到、签退、完成）。这是真实的量级关系——轨迹数据永远比业务主数据大一个数量级。
 - `t_order`（220）→ `t_bill`（154）：不是每张工单都会走到结算（有取消、有在途），154/220 = 70% 的转化率符合业务预期。
 - `t_bill`（154）→ `t_payment`（110）：约 71% 的账单已完成支付，其余在途。
-- `t_elder`（160）→ `t_family`（214）：平均每人 1.34 位家属，符合「有子女的老人通常登记 1—2 位」。
+- `t_elder`（260）→ `t_family`（314）：平均每人 1.21 位家属，符合「有子女的老人通常登记 1—2 位」。其中 100 位是 2026 年新入册批次，各带 1 位监护人兼紧急联系人。
 - `t_service_item` 只有 12 行：六助分类各 2 项，这是配置数据，不该多。
 
 ### 11.2 数据的真实性
 
 生成器 `sql/gen_test_data.py` 用 `random.seed(20260101)` 固定随机序列，每次生成的 SQL 完全一致——这意味着「测试数据变了」一定是代码改了，而不是随机数变了。
+
+2026 年新入册的 100 位老人单独走 `random.seed(20260501)` 的随机流，跑完即恢复到主随机流。这样追加批次时首批 160 位老人及其余各表的输出逐字不变，重跑生成器产生的 diff 只有新增行，评审时一眼能看出改动范围。
 
 **真实性的关键处理**：
 
@@ -989,7 +991,7 @@ pytest tests/eldercare/test_data_integrity_mysql.py -v
 | 检查项 | 结果 |
 |---|---|
 | DDL 加载（MySQL 8.0.45） | 21 张表全部创建成功 |
-| 测试数据加载 | 3288 行，无错误 |
+| 测试数据加载 | 3688 行，无错误 |
 | V01—V42 | **全部返回 0** |
 | 分区裁剪 | `EXPLAIN` 显示 `partitions = p202601` |
 | ORM 与物理库列对比 | 21 张表 296 字段，**逐列逐序完全一致** |
@@ -1217,10 +1219,10 @@ SELECT COUNT(*) FROM t_order_log_archive;               -- 原来的 316 行
 | 文件 | 行数 | 说明 |
 |---|---|---|
 | `sql/01_schema.sql` | 657 | 21 张表的完整 DDL + 分区 + CHECK + 外键 |
-| `sql/02_test_data.sql` | 3448 行 / 562 KB | 3288 行测试数据 |
+| `sql/02_test_data.sql` | 3860 行 / 640 KB | 3688 行测试数据 |
 | `sql/03_verify.sql` | 195 | 42 条一致性检查 + 分区裁剪探针 + 行数统计 |
-| `sql/gen_test_data.py` | 626 | 测试数据生成器（固定随机种子） |
-| `docs/database/README.md` | 1201 | 本文档：数据库设计说明书 |
+| `sql/gen_test_data.py` | 753 | 测试数据生成器（固定随机种子） |
+| `docs/database/README.md` | 1232 | 本文档：数据库设计说明书 |
 | `docs/database/diagrams/*.dot` | 6 个 / 539 行 | 图 1—6 的 Graphviz 源文件 |
 | `docs/database/diagrams/chart_row_counts.py` | 116 | 图 7 的 matplotlib 脚本 |
 | `docs/database/images/*.png` | 7 个 | 渲染后的配图 |

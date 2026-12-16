@@ -108,6 +108,20 @@ def insert(table: str, cols: list[str], rows: list[str]) -> None:
     add(",\n".join(rows) + ";")
 
 
+def emit_elder_count_backfill(population: list[dict]) -> None:
+    """回填社区在册老人数（与 t_elder 行数保持一致，避免统计字段失真）。
+
+    必须在「主档首批 + 补充批次」全部产出之后再调用，否则 ``03_verify.sql``
+    的 V38（社区 elder_count = 实际老人数）会失败。
+    """
+    cnt: dict[str, int] = {}
+    for e in population:
+        cnt[e["comm"]] = cnt.get(e["comm"], 0) + 1
+    add("\n-- 回填社区在册老人数（与 t_elder 行数一致）")
+    for cid, n in cnt.items():
+        add(f"UPDATE `t_community` SET `elder_count` = {n} WHERE `community_id` = {q(cid)};")
+
+
 # ============================================================ 1. 社区网格
 communities: list[dict] = []
 for i, street in enumerate(STREETS):
@@ -172,13 +186,106 @@ insert(
      for e in elders],
 )
 
-# 回填社区在册老人数（与 t_elder 保持一致，避免统计字段失真）
-cnt: dict[str, int] = {}
-for e in elders:
-    cnt[e["comm"]] = cnt.get(e["comm"], 0) + 1
-add("\n-- 回填社区在册老人数（与 t_elder 行数一致）")
-for cid, n in cnt.items():
-    add(f"UPDATE `t_community` SET `elder_count` = {n} WHERE `community_id` = {q(cid)};")
+# ============================================================ 2b. 补充批次（100 位老人）
+# 首批 160 位之外再补 100 位，序号从 161 接续，elder_id 天然不与首批冲突。
+# 定位是「2026 年新入册、尚未产生服务单」的在册老人：只配住址、家属、能力评估，
+# 不进 t_order 及其下游 —— 工单/账单/轨迹有严格状态机勾稽（V07—V13），
+# 给新入册老人凭空造已完成工单反而失真。
+#
+# 补充批次用**独立的随机流**（seed 20260501，跑完即恢复主随机流），
+# 这样首批 160 位老人及后续所有表的数据与历史版本逐字一致 ——
+# 重跑生成器的 diff 就只有新增的那些行。
+EXTRA_N = 100
+EXTRA_SEED = 20260501
+_main_rng_state = random.getstate()
+random.seed(EXTRA_SEED)
+
+extra_elders: list[dict] = []
+for k in range(EXTRA_N):
+    i = ELDER_N + k
+    dist = DISTRICTS[i % len(DISTRICTS)]
+    gender = "M" if i % 2 == 0 else "F"
+    birth = date(1933 + (i % 22), ((i * 5) % 12) + 1, ((i * 7) % 27) + 1)
+    seq = 0
+    while True:
+        body = f"{dist}{birth:%Y%m%d}{seq:03d}"
+        card = body + id_check_digit(body)
+        if card not in used_card:
+            used_card.add(card)
+            break
+        seq += 1
+    ability = i % 4
+    subsidy = 0 if i % 5 == 0 else (1 if birth.year <= 1945 else (2 if ability >= 2 else 3))
+    comm = communities[i % len(communities)]
+    archive = date(2026, 1, 2) + timedelta(days=(k * 3) % 110)
+    # 评估分档与新入册时的能力等级一致（ADL <30→3 级、<50→2 级、<70→1 级，其余自理）
+    adl = random.randint({3: 10, 2: 30, 1: 50, 0: 70}[ability],
+                         {3: 29, 2: 49, 1: 69, 0: 100}[ability])
+    extra_elders.append({
+        "id": f"{dist}{i + 1:06d}",
+        "name": cn_name(SURNAME, GIVEN_M if gender == "M" else GIVEN_F),
+        "gender": gender, "birth": birth, "card": card,
+        "phone": "1" + random.choice("3589") + str(random.randint(100000000, 999999999)),
+        "ability": ability, "subsidy": subsidy,
+        "living": k % 5, "supporter": k % 3,
+        "comm": comm["id"], "archive": archive,
+        "adl": adl, "iadl": random.randint(10, 100),
+        "assess": min(archive + timedelta(days=3 + (k % 20)), date(2026, 4, 30)),
+        "assessor": cn_name("陈孙李", ["评估员", "医师", "护士"]),
+    })
+
+insert(
+    "t_elder",
+    ["elder_id", "name", "gender", "birth_date", "id_card", "phone", "ability_level",
+     "subsidy_type", "living_arrange", "main_supporter", "community_id", "service_status",
+     "archive_date", "remark", "created_time", "updated_time"],
+    [f"({q(e['id'])}, {q(e['name'])}, {q(e['gender'])}, {d(e['birth'])}, {q(e['card'])}, "
+     f"{q(e['phone'])}, {e['ability']}, {e['subsidy']}, {e['living']}, {e['supporter']}, "
+     f"{q(e['comm'])}, 1, {d(e['archive'])}, {q('补充批次：2026 年新入册，待首单')}, "
+     f"{dt(datetime.combine(e['archive'], datetime.min.time()) + timedelta(hours=9))}, "
+     f"{dt(datetime.combine(e['archive'], datetime.min.time()) + timedelta(hours=9))})"
+     for e in extra_elders],
+)
+
+# 补充批次的家属联系人（每位 1 位监护人兼紧急联系人，避开首批 1—2 位家属的规律）
+extra_family_rows = [
+    f"({q(e['id'])}, {q(cn_name(SURNAME, GIVEN_M + GIVEN_F))}, {k % 5}, "
+    f"{q('1' + random.choice('3589') + str(random.randint(100000000, 999999999)))}, 1, 1, "
+    f"{q(DISTRICT_NAME[e['comm'][:6]] + '某某路' + str(random.randint(10, 999)) + '号')}, "
+    f"{dt(datetime.combine(e['archive'], datetime.min.time()) + timedelta(hours=10))}, "
+    f"{dt(datetime.combine(e['archive'], datetime.min.time()) + timedelta(hours=10))})"
+    for k, e in enumerate(extra_elders)
+]
+insert(
+    "t_family",
+    ["elder_id", "name", "relation", "phone", "is_guardian", "is_emergency",
+     "address", "created_time", "updated_time"],
+    extra_family_rows,
+)
+
+# 补充批次的住址（address_id = elder_id 12 位 + 序号 2 位，与首批同一规则）
+extra_address_rows = [
+    f"({q(e['id'] + f'{k % 100:02d}')}, {q(e['id'])}, {q(e['comm'])}, "
+    f"{q('G' + e['comm'][:6] + '-' + e['comm'][8:])}, "
+    f"{q(str(random.randint(1, 30)) + '号楼')}, {q(str(random.randint(1, 4)) + '单元')}, "
+    f"{q(str(random.randint(101, 1806)) + '室')}, "
+    f"{round(121.40 + (k % 40) * 0.004, 6)}, {round(31.18 + (k % 30) * 0.003, 6)}, "
+    f"{dt(datetime.combine(e['archive'], datetime.min.time()) + timedelta(hours=10))}, "
+    f"{dt(datetime.combine(e['archive'], datetime.min.time()) + timedelta(hours=10))})"
+    for k, e in enumerate(extra_elders)
+]
+insert(
+    "t_address",
+    ["address_id", "elder_id", "community_id", "grid_code", "building", "unit_no",
+     "room_no", "lng", "lat", "created_time", "updated_time"],
+    extra_address_rows,
+)
+
+random.setstate(_main_rng_state)  # 恢复主随机流：后续各表与历史版本保持一致
+
+# 社区 elder_count 必须等于 t_community 下实际老人数（03_verify.sql V38），
+# 所以放在补充批次之后统一回填一次。
+emit_elder_count_backfill(elders + extra_elders)
 
 # ============================================================ 3. 家属与监护人
 family_rows = []
@@ -231,6 +338,26 @@ insert(
     ["assess_id", "elder_id", "assess_date", "next_date", "adl_score", "iadl_score",
      "level", "assessor", "assess_org", "status", "remark", "created_time", "updated_time"],
     assess_rows,
+)
+
+# 补充批次的能力评估：新入册时同步做的首次评估。等级与主档 ability_level 一致
+# （真实业务里评估结论会写回主档，两边不一致才算缺陷），分值也按等级区间取值。
+# 只复用 extra_elders 里已算好的字段，不消耗主随机流。
+extra_assess_rows = []
+for k, e in enumerate(extra_elders):
+    aid = f"{e['id'][:6]}{e['assess'].year}{9001 + k:04d}"  # 序号从 9001 起，避开首批
+    ts = dt(datetime.combine(e["assess"], datetime.min.time()) + timedelta(hours=10))
+    extra_assess_rows.append(
+        f"({q(aid)}, {q(e['id'])}, {d(e['assess'])}, "
+        f"{d(e['assess'] + timedelta(days=365))}, {e['adl']}, {e['iadl']}, "
+        f"{e['ability']}, {q(e['assessor'])}, {q('区级评估中心')}, 3, "
+        f"{q('新入册首次评估')}, {ts}, {ts})"
+    )
+insert(
+    "t_assessment",
+    ["assess_id", "elder_id", "assess_date", "next_date", "adl_score", "iadl_score",
+     "level", "assessor", "assess_org", "status", "remark", "created_time", "updated_time"],
+    extra_assess_rows,
 )
 
 # ============================================================ 6. 智能设备
