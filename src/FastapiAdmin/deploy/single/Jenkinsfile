@@ -419,7 +419,8 @@ REMOTE
 
     post {
         success {
-            echo "部署成功：http://${DEPLOY_HOST}:${APP_PORT}/web/（Web）、/app/（H5）、/api/v1（API）"
+            echo "部署成功：https://app2.rongx.top/web/（Web）、https://app2.rongx.top/app/（H5）、https://app2.rongx.top/api/v1（API）"
+            echo "注意：8680 已不再对公网开放，旧链接 http://111.230.60.71:8680 与 http://app2.rongx.top:8680 均已失效，请改用上面的 HTTPS 域名。"
         }
         failure {
             echo '部署失败：先看本 job 控制台；服务器侧 docker logs --tail 200 ylms-app'
