@@ -45,7 +45,7 @@ pipeline {
         MYSQL_CONTAINER = '1Panel-mysql-VDKo'
         REDIS_CONTAINER = '1Panel-redis-RrQu'
         DATABASE_NAME   = 'ylms'
-        REPO_MIRROR     = 'https://ghfast.top/https://github.com/RONGX563647/home-care-elderly-system.git'
+        REPO_MIRROR     = 'https://gh-proxy.com/https://github.com/RONGX563647/home-care-elderly-system.git'
         NODE_HOME       = '/var/jenkins_home/tools/node-v20.19.5-linux-x64/bin'
         PNPM_BIN        = '/var/jenkins_home/tools/pnpm/bin'
 
