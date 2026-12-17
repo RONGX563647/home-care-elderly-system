@@ -7,8 +7,8 @@
 #   Redis  1Panel-redis-RrQu   db 2（db1 给其他项目用，这里隔离键空间）
 #
 # 说明：
-#   * 本文件首次部署时由 Jenkinsfile 写入 /opt/ylms/docker-compose.yml；
-#     之后 Jenkins 只用 `docker load` + `up -d --force-recreate`，不再覆盖。
+#   * 本文件每次部署都由 Jenkinsfile 从仓库覆盖到 /opt/ylms/docker-compose.yml；
+#     改端口/编排请改仓库，直接改服务器上的文件会在下次部署被冲掉。
 #   * .env 由 Jenkinsfile 生成（含从服务器现有容器取到的中间件口令），
 #     不写进仓库、不进镜像。
 #   * 应用容器本身不发布 80/443：宿主机 80/443 已被 1Panel openresty 占用。
@@ -23,9 +23,10 @@ services:
     platform: linux/amd64
 
     ports:
-      # 对外直接暴露 8680（与 bej 的 8686/8687 同一套路，不依赖改 openresty 配置）；
-      # 需要走域名/HTTPS 时再加一层 openresty 反代到 127.0.0.1:8680 即可
-      - "${APP_PORT:-8680}:8680"
+      # 只发布到宿主机回环，禁止公网直连 8680。
+      # 对外入口统一走 1Panel openresty：https://app2.rongx.top → 127.0.0.1:8680。
+      # 容器内 healthcheck 走 127.0.0.1:8680 是容器自身网络，不受此绑定影响。
+      - "127.0.0.1:${APP_PORT:-8680}:8680"
 
     env_file:
       - .env
